@@ -19,6 +19,8 @@ import { MaxContentWidth } from '@/constants/theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { usePurchaseFlow } from '@/hooks/use-purchase-flow';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
+import { NetworkLogo } from '@/components/network-logo';
+import { detectPhoneNetwork } from '@/lib/network';
 import {
   airtimeDisplayPrice,
   formatNaira,
@@ -52,6 +54,9 @@ export default function BuyAirtimeScreen() {
     catalog.data?.networks.find((item) => item.id === networkId) ?? catalog.data?.networks[0];
   const type = network?.types.find((item) => item.id === typeId) ?? network?.types[0];
   const ranges = useMemo(() => type?.ranges ?? [], [type]);
+  const suggestedNetwork = catalog.data
+    ? detectPhoneNetwork(phone, catalog.data.networks)
+    : null;
 
   const amount = amountText === '' ? Number.NaN : Number(amountText);
   const range = ranges.find((item) => amount >= item.min && amount <= item.max);
@@ -75,6 +80,17 @@ export default function BuyAirtimeScreen() {
     !useCashback &&
     balance.data !== undefined &&
     displayPrice > balance.data.balance;
+
+  function updatePhone(nextPhone: string) {
+    const cleanedPhone = nextPhone.replace(/[^\d+]/g, '').slice(0, 14);
+    setPhone(cleanedPhone);
+    const suggested = detectPhoneNetwork(cleanedPhone, catalog.data?.networks ?? []);
+    if (suggested) {
+      setPromo(null);
+      setNetworkId(suggested.id);
+      setTypeId(null);
+    }
+  }
 
   function goToConfirm() {
     setShowErrors(true);
@@ -173,20 +189,27 @@ export default function BuyAirtimeScreen() {
           <TextField
             label="Phone number"
             value={phone}
-            onChangeText={(text) => setPhone(text.replace(/[^\d+]/g, '').slice(0, 14))}
+            leading={suggestedNetwork ? <NetworkLogo name={suggestedNetwork.name} /> : undefined}
+            onChangeText={updatePhone}
             placeholder="08031234567"
             keyboardType="phone-pad"
             autoComplete="off"
             autoCorrect={false}
             error={phoneError}
-            hint={phoneIsValid ? groupPhone(phone) : undefined}
+            hint={
+              suggestedNetwork
+                ? `Suggested: ${suggestedNetwork.name}${phoneIsValid ? ` · ${groupPhone(phone)}` : ''}`
+                : phoneIsValid
+                  ? groupPhone(phone)
+                  : undefined
+            }
           />
           {me.data?.phone ? (
             <View style={styles.chips}>
               <FilterChip
                 label="My number"
                 selected={false}
-                onPress={() => setPhone(normalizePhone(me.data?.phone ?? ''))}
+                onPress={() => updatePhone(normalizePhone(me.data?.phone ?? ''))}
               />
             </View>
           ) : null}

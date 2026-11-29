@@ -19,6 +19,8 @@ import { MaxContentWidth } from '@/constants/theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { usePurchaseFlow } from '@/hooks/use-purchase-flow';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
+import { NetworkLogo } from '@/components/network-logo';
+import { detectPhoneNetwork } from '@/lib/network';
 import { formatNaira, groupPhone, isValidPhone, normalizePhone } from '@/lib/format';
 import { fontSize, useColors } from '@/theme';
 
@@ -42,6 +44,9 @@ export default function BuyDataScreen() {
   const network =
     catalog.data?.networks.find((item) => item.id === networkId) ?? catalog.data?.networks[0];
   const type = network?.types.find((item) => item.id === typeId) ?? network?.types[0];
+  const suggestedNetwork = catalog.data
+    ? detectPhoneNetwork(phone, catalog.data.networks)
+    : null;
   const plans = useMemo(() => {
     if (!network) return [];
     const list = type ? network.plans.filter((item) => item.typeId === type.id) : network.plans;
@@ -58,6 +63,18 @@ export default function BuyDataScreen() {
   const missingPin = !!me.data && !me.data.hasPin;
   const lowBalance =
     !!plan && !useCashback && balance.data !== undefined && plan.price > balance.data.balance;
+
+  function updatePhone(nextPhone: string) {
+    const cleanedPhone = nextPhone.replace(/[^\d+]/g, '').slice(0, 14);
+    setPhone(cleanedPhone);
+    const suggested = detectPhoneNetwork(cleanedPhone, catalog.data?.networks ?? []);
+    if (suggested) {
+      setPromo(null);
+      setNetworkId(suggested.id);
+      setTypeId(null);
+      setPlanId(null);
+    }
+  }
 
   function goToConfirm() {
     setShowErrors(true);
@@ -148,20 +165,27 @@ export default function BuyDataScreen() {
           <TextField
             label="Phone number"
             value={phone}
-            onChangeText={(text) => setPhone(text.replace(/[^\d+]/g, '').slice(0, 14))}
+            leading={suggestedNetwork ? <NetworkLogo name={suggestedNetwork.name} /> : undefined}
+            onChangeText={updatePhone}
             placeholder="08031234567"
             keyboardType="phone-pad"
             autoComplete="off"
             autoCorrect={false}
             error={phoneError}
-            hint={phoneIsValid ? groupPhone(phone) : undefined}
+            hint={
+              suggestedNetwork
+                ? `Suggested: ${suggestedNetwork.name}${phoneIsValid ? ` · ${groupPhone(phone)}` : ''}`
+                : phoneIsValid
+                  ? groupPhone(phone)
+                  : undefined
+            }
           />
           {me.data?.phone ? (
             <View style={styles.chips}>
               <FilterChip
                 label="My number"
                 selected={false}
-                onPress={() => setPhone(normalizePhone(me.data?.phone ?? ''))}
+                onPress={() => updatePhone(normalizePhone(me.data?.phone ?? ''))}
               />
             </View>
           ) : null}

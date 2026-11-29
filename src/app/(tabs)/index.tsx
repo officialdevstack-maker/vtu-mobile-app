@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -138,6 +139,17 @@ export default function HomeScreen() {
   const contentWidth = Math.min(width, MaxContentWidth) - Spacing.three * 2;
   const promoWidth = contentWidth - PEEK;
 
+  function confirmSignOut() {
+    Alert.alert(
+      'Sign out?',
+      'You will need to sign in again to continue.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+      ],
+    );
+  }
+
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -213,7 +225,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Sign out"
                 hitSlop={4}
-                onPress={() => void signOut()}
+                onPress={confirmSignOut}
                 style={({ pressed }) => [
                   styles.iconButton,
                   { backgroundColor: colors.surface, borderColor: colors.border },

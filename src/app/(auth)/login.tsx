@@ -33,6 +33,7 @@ export default function LoginScreen() {
     discovery,
   );
   const [error, setError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     if (response?.type !== 'success' || !request || !discovery) return;
@@ -55,9 +56,24 @@ export default function LoginScreen() {
       } catch (exchangeError) {
         reportError({ source: 'auth.sign_in' });
         setError(exchangeError instanceof Error ? exchangeError.message : 'Sign-in failed.');
+        setSigningIn(false);
       }
     })();
   }, [response, request, discovery, redirectUri, signIn]);
+
+  async function handleSignIn() {
+    if (signingIn) return;
+    setError(null);
+    setSigningIn(true);
+    try {
+      const result = await promptAsync();
+      if (result.type !== 'success') setSigningIn(false);
+    } catch (promptError) {
+      reportError({ source: 'auth.sign_in_prompt' });
+      setError(promptError instanceof Error ? promptError.message : 'Sign-in failed.');
+      setSigningIn(false);
+    }
+  }
 
   if (isLoading) return <View style={styles.center}><ActivityIndicator /></View>;
 
@@ -81,9 +97,9 @@ export default function LoginScreen() {
           ) : null}
           <Button
             label="Continue with Spurs"
-            onPress={() => void promptAsync()}
-            disabled={!request || !SPURS_CLIENT_ID}
-            loading={!request}
+            onPress={() => void handleSignIn()}
+            disabled={!request || !SPURS_CLIENT_ID || signingIn}
+            loading={!request || signingIn}
             accessibilityLabel="Sign in with Spurs"
           />
           {!SPURS_CLIENT_ID ? (
