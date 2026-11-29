@@ -22,7 +22,7 @@ import { formatLagosDate, formatNaira } from '@/lib/format';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
 import { radius, useColors } from '@/theme';
 
-const MIN_AMOUNT = 100;
+const DEFAULT_MIN_AMOUNT = 100;
 const MAX_AMOUNT = 1_000_000;
 const POLL_MS = 5_000;
 
@@ -37,23 +37,38 @@ export default function FundScreen() {
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  const funding = useQuery({ queryKey: ['funding'], queryFn: getFunding });
+  const funding = useQuery({
+    queryKey: ['funding'],
+    queryFn: getFunding,
+    refetchInterval: (query) => {
+      if (!waiting) return false;
+      const needsReview = query.state.data?.pending.some(
+        (item) => item.reference === waiting.funding.reference && item.status === 'review',
+      );
+      const currentBalance = queryClient.getQueryData<{ balance: number }>(['balance'])?.balance ?? 0;
+      if (needsReview || currentBalance > waiting.startBalance) return false;
+      return POLL_MS;
+    },
+  });
   const slow = useSlowLoading(funding.isLoading);
+  const reviewRequired = !!waiting && funding.data?.pending.some(
+    (item) => item.reference === waiting.funding.reference && item.status === 'review',
+  );
   const balance = useQuery({
     queryKey: ['balance'],
     queryFn: getBalance,
     refetchInterval: (query) => {
-      if (!waiting) return false;
+      if (!waiting || reviewRequired) return false;
       if (waiting.funding.expiresAt && Date.parse(waiting.funding.expiresAt) <= Date.now()) return false;
       return (query.state.data?.balance ?? 0) > waiting.startBalance ? false : POLL_MS;
     },
   });
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting?.funding.expiresAt || reviewRequired) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [waiting]);
+  }, [reviewRequired, waiting]);
 
   const credited = !!waiting && (balance.data?.balance ?? 0) > waiting.startBalance;
   const expired =
@@ -87,10 +102,12 @@ export default function FundScreen() {
 
   const bvnIsValid = /^\d{11}$/.test(bvn);
   const amount = amountText === '' ? Number.NaN : Number(amountText);
-  const amountIsValid = Number.isInteger(amount) && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT;
+  const minimumAmount =
+    (funding.data?.minimumDepositKobo ?? DEFAULT_MIN_AMOUNT * 100) / 100;
+  const amountIsValid = Number.isInteger(amount) && amount >= minimumAmount && amount <= MAX_AMOUNT;
   const amountError =
     showErrors && !amountIsValid
-      ? `Enter a whole amount from ${formatNaira(MIN_AMOUNT)} to ${formatNaira(MAX_AMOUNT)}.`
+      ? `Enter a whole amount from ${formatNaira(minimumAmount)} to ${formatNaira(MAX_AMOUNT)}.`
       : null;
 
   function submitBvn() {
@@ -185,6 +202,10 @@ export default function FundScreen() {
                 <Text style={[styles.statusText, { color: colors.success }]}>
                   Payment received. Your wallet has been credited.
                 </Text>
+              ) : reviewRequired ? (
+                <Text style={[styles.statusText, { color: colors.text }]}>
+                  Payment received. Wallet credit is waiting for review.
+                </Text>
               ) : expired ? (
                 <Text style={[styles.statusText, { color: colors.danger }]}>
                   This account has expired. If you already sent money, check History before trying again.
@@ -198,7 +219,9 @@ export default function FundScreen() {
                 </View>
               )}
             </View>
-            {credited || expired ? <Button label="Fund again" variant="secondary" onPress={reset} /> : null}
+            {credited || expired || reviewRequired ? (
+              <Button label="Fund again" variant="secondary" onPress={reset} />
+            ) : null}
           </AccountCard>
         ) : (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -215,7 +238,7 @@ export default function FundScreen() {
               placeholder="5000"
               keyboardType="number-pad"
               error={amountError}
-              hint={`From ${formatNaira(MIN_AMOUNT)} to ${formatNaira(MAX_AMOUNT)}`}
+              hint={`From ${formatNaira(minimumAmount)} to ${formatNaira(MAX_AMOUNT)}`}
               editable={!temporary.isPending}
               onSubmitEditing={submitAmount}
             />
@@ -254,6 +277,11 @@ export default function FundScreen() {
                   ) : (
                     <Text style={[styles.note, { color: colors.textSecondary }]}>Preparing account</Text>
                   )}
+                  {item.status === 'review' ? (
+                    <Text style={[styles.note, { color: colors.textSecondary }]}>
+                      Payment received · review pending
+                    </Text>
+                  ) : null}
                 </View>
                 {item.expiresAt ? (
                   <Text style={[styles.note, { color: colors.textSecondary }]}>

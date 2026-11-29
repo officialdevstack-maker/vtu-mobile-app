@@ -53,7 +53,11 @@ export type PendingFunding = {
   status: string;
   expiresAt: string | null;
 };
-export type FundingOptions = { permanent: FundingAccount | null; pending: PendingFunding[] };
+export type FundingOptions = {
+  permanent: FundingAccount | null;
+  pending: PendingFunding[];
+  minimumDepositKobo: number;
+};
 export type TemporaryFunding = FundingAccount & {
   amount: number;
   reference: string;
