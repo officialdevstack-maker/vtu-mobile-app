@@ -28,5 +28,7 @@ npx expo-doctor
 
 ## Releasing
 
-Builds run on EAS (`npx eas-cli@latest build --profile production`). Public variables live in
+Build the Play Store bundle with EAS (`npx eas-cli@latest build --profile production`). To build
+the production APK used by the VTU download page, run
+`npx eas-cli@latest build --profile production-apk --platform android`. Public variables live in
 EAS environments, not in the repo. See `AGENTS.md` for architecture and rules.

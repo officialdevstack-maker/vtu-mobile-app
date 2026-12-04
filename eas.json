@@ -29,6 +29,12 @@
         "SENTRY_ORG": "spurs-devs",
         "SENTRY_PROJECT": "spurs-vtu"
       }
+    },
+    "production-apk": {
+      "extends": "production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
