@@ -28,8 +28,8 @@ export const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
-      staleTime: 2 * 60_000,
-      gcTime: 30 * 60_000,
+      staleTime: 10 * 60_000,
+      gcTime: 60 * 60_000,
       retry: (failureCount, error) => {
         if (isApiError(error) && error.status >= 400 && error.status < 500) return false;
         return failureCount < 2;

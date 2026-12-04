@@ -27,7 +27,7 @@ export default function NotificationsScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>('all');
-  const query = useQuery({ queryKey: ['notifications'], queryFn: getNotifications, staleTime: 0 });
+  const query = useQuery({ queryKey: ['notifications'], queryFn: getNotifications });
   const slow = useSlowLoading(query.isLoading);
 
   const markRead = useMutation<Awaited<ReturnType<typeof markNotificationsRead>>, Error, void, MarkReadContext>({
