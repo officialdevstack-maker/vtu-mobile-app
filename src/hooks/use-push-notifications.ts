@@ -16,6 +16,14 @@ export function usePushNotifications(enabled: boolean): void {
 
   useEffect(() => {
     if (!enabled || Platform.OS !== 'android') return;
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      }),
+    });
     let registered = false;
     let busy = false;
 
