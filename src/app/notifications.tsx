@@ -9,6 +9,7 @@ import { errorMessage } from '@/api/errors';
 import type { AppNotification, NotificationList } from '@/api/types';
 import { FilterChip } from '@/components/filter-chip';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
+import { Skeleton } from '@/components/skeleton';
 import { MaxContentWidth } from '@/constants/theme';
 import { groupByDay, type DaySection } from '@/lib/group-by-day';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
@@ -96,7 +97,7 @@ export default function NotificationsScreen() {
   );
 
   const empty = query.isLoading ? (
-    <LoadingState slow={slow} />
+    <LoadingState slow={slow} visual={<NotificationSkeleton />} />
   ) : query.isError ? (
     <ErrorState error={query.error} onRetry={() => void query.refetch()} />
   ) : filter === 'unread' ? (
@@ -165,6 +166,31 @@ function NotificationSeparator() {
   return <View style={styles.separator} />;
 }
 
+function NotificationSkeleton() {
+  const colors = useColors();
+
+  return (
+    <View style={styles.skeletonList}>
+      <Skeleton style={styles.skeletonDay} />
+      {Array.from({ length: 4 }, (_, index) => (
+        <View
+          key={index}
+          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Skeleton style={styles.skeletonIcon} />
+          <View style={styles.skeletonText}>
+            <View style={styles.titleRow}>
+              <Skeleton style={styles.skeletonTitle} />
+              <Skeleton style={styles.skeletonTime} />
+            </View>
+            <Skeleton style={styles.skeletonBody} />
+            {index % 2 === 0 ? <Skeleton style={styles.skeletonBodyShort} /> : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center' },
   list: { width: '100%', maxWidth: MaxContentWidth },
@@ -201,4 +227,12 @@ const styles = StyleSheet.create({
   time: { fontSize: fontSize.sm + 1, fontVariant: ['tabular-nums'] },
   body: { fontSize: fontSize.base + 1, lineHeight: 21 },
   error: { fontSize: fontSize.base, fontWeight: '600' },
+  skeletonList: { alignSelf: 'stretch', gap: 10 },
+  skeletonDay: { width: 110, height: fontSize.md, borderRadius: 4, marginTop: 16, marginBottom: 8 },
+  skeletonIcon: { width: 40, height: 40, borderRadius: 20 },
+  skeletonText: { flex: 1, gap: 8 },
+  skeletonTitle: { flex: 1, height: fontSize.md, borderRadius: 4 },
+  skeletonTime: { width: 34, height: fontSize.sm + 1, borderRadius: 4 },
+  skeletonBody: { width: '88%', height: 14, borderRadius: 4 },
+  skeletonBodyShort: { width: '62%', height: 14, borderRadius: 4 },
 });
