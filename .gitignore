@@ -37,7 +37,6 @@ yarn-error.*
 *.tsbuildinfo
 
 .env
-google-services.json
 
 # generated native folders
 /ios

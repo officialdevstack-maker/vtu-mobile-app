@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "720150522749",
+    "project_id": "spurs-vtu",
+    "storage_bucket": "spurs-vtu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:720150522749:android:5236c59b3668f017b6ba14",
+        "android_client_info": {
+          "package_name": "com.spurs.vtu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQDzrDZfmhrRIPFjxB0B2aEKcI35Mq0i4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
