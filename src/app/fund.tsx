@@ -32,7 +32,6 @@ export default function FundScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
   const [amountText, setAmountText] = useState('');
-  const [bvn, setBvn] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -108,7 +107,6 @@ export default function FundScreen() {
     },
   });
 
-  const bvnIsValid = /^\d{11}$/.test(bvn);
   const amount = amountText === '' ? Number.NaN : Number(amountText);
   const minimumAmount =
     (funding.data?.minimumDepositKobo ?? DEFAULT_MIN_AMOUNT * 100) / 100;
@@ -118,11 +116,9 @@ export default function FundScreen() {
       ? `Enter a whole amount from ${formatNaira(minimumAmount)} to ${formatNaira(MAX_AMOUNT)}.`
       : null;
 
-  function submitBvn() {
-    if (!bvnIsValid || permanent.isPending) return;
-    const value = bvn;
-    setBvn('');
-    permanent.mutate(value);
+  function submitPermanentAccount() {
+    if (permanent.isPending) return;
+    permanent.mutate();
   }
 
   function submitAmount() {
@@ -159,22 +155,9 @@ export default function FundScreen() {
               Get a permanent account
             </Text>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Enter your BVN once to get an account number that always funds your wallet.
+              Get an account number that always funds your wallet. Your account is created using
+              funding details configured securely by Spur.
             </Text>
-            <TextField
-              label="BVN"
-              value={bvn}
-              onChangeText={(text) => setBvn(text.replace(/\D/g, '').slice(0, 11))}
-              placeholder="11-digit BVN"
-              secureTextEntry
-              keyboardType="number-pad"
-              maxLength={11}
-              autoComplete="off"
-              autoCorrect={false}
-              importantForAutofill="no"
-              editable={!permanent.isPending}
-              onSubmitEditing={submitBvn}
-            />
             {permanent.isError ? (
               <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
                 {errorMessage(permanent.error)}
@@ -182,8 +165,8 @@ export default function FundScreen() {
             ) : null}
             <Button
               label="Create account"
-              onPress={submitBvn}
-              disabled={!bvnIsValid}
+              onPress={submitPermanentAccount}
+              disabled={permanent.isPending}
               loading={permanent.isPending}
             />
           </View>

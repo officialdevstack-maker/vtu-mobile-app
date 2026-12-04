@@ -42,8 +42,7 @@ export const getNotifications = () =>
   api.get<NotificationList>('/notifications', { limit: 50 });
 export const markNotificationsRead = () => api.post<{ read: boolean }>('/notifications/read');
 export const getFunding = () => api.get<FundingOptions>('/wallet/funding');
-export const createPermanentAccount = (bvn: string) =>
-  api.post<FundingAccount>('/wallet/funding/permanent', { bvn });
+export const createPermanentAccount = () => api.post<FundingAccount>('/wallet/funding/permanent');
 export const createTemporaryAccount = (amount: number) =>
   api.post<TemporaryFunding>('/wallet/funding/temporary', { amount });
 export const createSupportTicket = (body: SupportTicketInput) =>

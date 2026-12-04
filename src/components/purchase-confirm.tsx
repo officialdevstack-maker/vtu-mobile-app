@@ -2,12 +2,12 @@
 
 import { router, usePreventRemove } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Platform, StyleSheet, Switch, Text, View, type TextInputInstance } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { Button } from '@/components/button';
-import { PinInput } from '@/components/pin-input';
+import { PurchasePinModal } from '@/components/purchase-pin-modal';
 import type { PurchaseFlowView } from '@/hooks/use-purchase-flow';
 import { formatNaira } from '@/lib/format';
 import { fontSize, radius, useColors } from '@/theme';
@@ -50,9 +50,9 @@ export function PurchaseConfirm({
   children,
 }: PurchaseConfirmProps) {
   const colors = useColors();
-  const inputRef = useRef<TextInputInstance | null>(null);
   const pinError = flow.showPinError && flow.pin.length !== 4 ? 'Enter your 4-digit PIN.' : null;
   const [leaving, setLeaving] = useState(false);
+  const [pinModalVisible, setPinModalVisible] = useState(false);
 
   usePreventRemove(flow.isPaying || (flow.unknown && !leaving), ({ repeat }) => {
     if (flow.isPaying) return;
@@ -70,10 +70,6 @@ export function PurchaseConfirm({
       { text: 'Leave', style: 'destructive', onPress: leave },
     ]);
   });
-
-  useEffect(() => {
-    if (flow.payError) inputRef.current?.focus();
-  }, [flow.payError]);
 
   return (
     <>
@@ -146,24 +142,46 @@ export function PurchaseConfirm({
             </Text>
           ) : null}
           <View style={styles.pinBlock}>
-            <View style={styles.pinPrompt}>
-              <SymbolView
-                tintColor={colors.textSecondary}
-                name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-                size={14}
-              />
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                Tap to enter your transaction PIN
-              </Text>
-            </View>
-            <PinInput
-              inputRef={inputRef}
-              value={flow.pin}
-              onChange={flow.setPin}
-              onSubmit={onPay}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Enter transaction PIN"
+              accessibilityHint="Opens the secure numeric keypad"
               disabled={flow.isPaying}
-              error={pinError}
-            />
+              onPress={() => setPinModalVisible(true)}
+              style={({ pressed }) => [styles.pinEntry, pressed && styles.pressed]}>
+              <View
+                accessible
+                accessibilityLabel={`Transaction PIN, ${flow.pin.length} of 4 digits entered`}
+                style={styles.pinDots}>
+                {Array.from({ length: 4 }, (_, index) => (
+                  <View
+                    key={index}
+                    style={[
+                      styles.pinDot,
+                      {
+                        borderColor: pinError ? colors.danger : colors.text,
+                        backgroundColor: index < flow.pin.length ? colors.text : 'transparent',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.pinPrompt}>
+                <SymbolView
+                  tintColor={colors.textSecondary}
+                  name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
+                  size={14}
+                />
+                <Text style={[styles.body, { color: colors.textSecondary }]}>
+                  Tap to enter your transaction PIN
+                </Text>
+              </View>
+            </Pressable>
+            {pinError ? (
+              <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
+                {pinError}
+              </Text>
+            ) : null}
           </View>
           {flow.payError ? (
             <Text accessibilityRole="alert" style={[styles.error, styles.center, { color: colors.danger }]}>
@@ -193,6 +211,14 @@ export function PurchaseConfirm({
         </>
       )}
 
+      <PurchasePinModal
+        visible={pinModalVisible}
+        value={flow.pin}
+        onChange={flow.setPin}
+        onClose={() => setPinModalVisible(false)}
+        disabled={flow.isPaying}
+      />
+
       {flow.unknown || flow.isPaying ? null : (
         <Button label="Edit details" variant="secondary" onPress={onEdit} />
       )}
@@ -213,8 +239,12 @@ const styles = StyleSheet.create({
   amount: { fontSize: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
   card: { borderRadius: radius + 4, borderWidth: 1, padding: 16, gap: 12 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pinBlock: { alignItems: 'center', gap: 4, paddingVertical: 8 },
+  pinBlock: { alignItems: 'center', gap: 8, paddingVertical: 8 },
+  pinEntry: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  pinDots: { flexDirection: 'row', gap: 16 },
+  pinDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   pinPrompt: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pressed: { opacity: 0.75 },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   body: { fontSize: fontSize.base + 1, lineHeight: 22 },

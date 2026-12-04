@@ -359,20 +359,12 @@ If no permanent account exists, `permanent` is `null`.
 ```http
 POST /api/v1/wallet/funding/permanent
 Authorization: Bearer <access-token>
-Content-Type: application/json
-
-{
-  "bvn": "12345678901"
-}
 ```
 
 Required scope: `balance`
 
-The BVN is:
-
-- Validated as exactly 11 digits.
-- Sent only to Flutterwave.
-- Never returned, stored by Spur VTU, or logged.
+No request body is required. Spur VTU uses the funding identity configured by the site
+administrator; the mobile app must not collect or submit the customer's BVN.
 
 Response:
 
@@ -387,7 +379,7 @@ Response:
 }
 ```
 
-Do not cache or show the BVN. The account details can be cached.
+The account details can be cached.
 
 ### Create temporary virtual account
 
