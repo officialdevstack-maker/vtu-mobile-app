@@ -27,7 +27,7 @@ export default function LoginScreen() {
       clientId: SPURS_CLIENT_ID,
       redirectUri,
       responseType: AuthSession.ResponseType.Code,
-      scopes: ['openid', 'profile', 'email', 'offline_access'],
+      scopes: ['openid', 'profile', 'email', 'phone', 'offline_access'],
       usePKCE: true,
     },
     discovery,
