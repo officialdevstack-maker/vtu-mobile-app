@@ -137,7 +137,8 @@ Bodies and validation are in `api-docs.md`. Behavior you must keep:
 ## Not built yet (do not build against these without checking `api-docs.md`)
 
 - Profile and settings: `PATCH /me` (phone, notification toggles, theme, `confirmPurchases`, `useCashbackDefault`)
-- Push notifications: `POST /devices` (confirm Expo token compatibility with the web app first)
+- iOS push notifications: the app currently registers Android FCM tokens only; APNs registration is not implemented.
+- Server-side push-device removal: `DELETE /devices/{id}` requires a device ID, but the documented `POST /devices` response does not specify one.
 - Remove PIN: `POST /pin/remove`
 - Support tickets: list, view, reply, close (create exists)
 - `GET /transactions/:reference/receipt`

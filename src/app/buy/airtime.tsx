@@ -15,12 +15,11 @@ import { PurchaseConfirm } from '@/components/purchase-confirm';
 import { PurchaseResultCard } from '@/components/purchase-result';
 import { SummaryRow } from '@/components/summary-row';
 import { TextField } from '@/components/text-field';
+import { PhoneNetworkField } from '@/components/phone-network-field';
 import { MaxContentWidth } from '@/constants/theme';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { usePurchaseFlow } from '@/hooks/use-purchase-flow';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
-import { NetworkLogo } from '@/components/network-logo';
-import { detectPhoneNetwork } from '@/lib/network';
 import {
   airtimeDisplayPrice,
   formatNaira,
@@ -54,9 +53,6 @@ export default function BuyAirtimeScreen() {
     catalog.data?.networks.find((item) => item.id === networkId) ?? catalog.data?.networks[0];
   const type = network?.types.find((item) => item.id === typeId) ?? network?.types[0];
   const ranges = useMemo(() => type?.ranges ?? [], [type]);
-  const suggestedNetwork = catalog.data
-    ? detectPhoneNetwork(phone, catalog.data.networks)
-    : null;
 
   const amount = amountText === '' ? Number.NaN : Number(amountText);
   const range = ranges.find((item) => amount >= item.min && amount <= item.max);
@@ -81,15 +77,10 @@ export default function BuyAirtimeScreen() {
     balance.data !== undefined &&
     displayPrice > balance.data.balance;
 
-  function updatePhone(nextPhone: string) {
-    const cleanedPhone = nextPhone.replace(/[^\d+]/g, '').slice(0, 14);
-    setPhone(cleanedPhone);
-    const suggested = detectPhoneNetwork(cleanedPhone, catalog.data?.networks ?? []);
-    if (suggested) {
-      setPromo(null);
-      setNetworkId(suggested.id);
-      setTypeId(null);
-    }
+  function selectNetwork(id: string) {
+    setPromo(null);
+    setNetworkId(id);
+    setTypeId(null);
   }
 
   function goToConfirm() {
@@ -185,55 +176,21 @@ export default function BuyAirtimeScreen() {
 
     body = (
       <>
-        <View style={styles.gap}>
-          <TextField
-            label="Phone number"
-            value={phone}
-            leading={suggestedNetwork ? <NetworkLogo name={suggestedNetwork.name} /> : undefined}
-            onChangeText={updatePhone}
-            placeholder="08031234567"
-            keyboardType="phone-pad"
-            autoComplete="off"
-            autoCorrect={false}
-            error={phoneError}
-            hint={
-              suggestedNetwork
-                ? `Suggested: ${suggestedNetwork.name}${phoneIsValid ? ` · ${groupPhone(phone)}` : ''}`
-                : phoneIsValid
-                  ? groupPhone(phone)
-                  : undefined
-            }
-          />
-          {me.data?.phone ? (
-            <View style={styles.chips}>
-              <FilterChip
-                label="My number"
-                selected={false}
-                onPress={() => updatePhone(normalizePhone(me.data?.phone ?? ''))}
-              />
-            </View>
-          ) : null}
-        </View>
+        <PhoneNetworkField
+          phone={phone}
+          onPhoneChange={setPhone}
+          networks={catalog.data.networks}
+          network={network}
+          onNetworkChange={selectNetwork}
+          myNumber={me.data?.phone}
+          error={phoneError}
+        />
 
-        <View style={styles.gap}>
-          <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>
-            Network
-          </Text>
-          <View style={styles.chips}>
-            {catalog.data.networks.map((item) => (
-              <FilterChip
-                key={item.id}
-                label={item.name}
-                selected={item.id === network.id}
-                onPress={() => {
-                  setPromo(null);
-                  setNetworkId(item.id);
-                  setTypeId(null);
-                }}
-              />
-            ))}
-          </View>
-          {network.types.length > 1 ? (
+        {network.types.length > 1 ? (
+          <View style={styles.gap}>
+            <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>
+              Airtime type
+            </Text>
             <View style={styles.chips}>
               {network.types.map((item) => (
                 <FilterChip
@@ -247,8 +204,8 @@ export default function BuyAirtimeScreen() {
                 />
               ))}
             </View>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
 
         <View
           style={[

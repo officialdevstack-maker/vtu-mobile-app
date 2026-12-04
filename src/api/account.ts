@@ -66,3 +66,6 @@ export const previewPromo = (body: {
   service: PromoService;
   price: number;
 }) => api.post<PromoPreview>('/promo/preview', body);
+
+export const registerDevice = (body: { kind: 'fcm'; token: string }) =>
+  api.post<unknown>('/devices', body);

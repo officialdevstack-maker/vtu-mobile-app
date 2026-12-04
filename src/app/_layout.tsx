@@ -12,6 +12,7 @@ import { AppGate } from '@/components/app-gate';
 import { SessionProvider, useSession } from '@/auth/session';
 import { queryClient } from '@/api/query-client';
 import { usePendingReconciler } from '@/hooks/use-pending-reconciler';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { loadOnboarding, useOnboarding } from '@/onboarding/store';
 import { useColors } from '@/theme';
 
@@ -56,6 +57,8 @@ function RootNavigator() {
   const onboarding = useOnboarding();
   const colors = useColors();
   const pendingRecovery = usePendingReconciler(isSignedIn);
+
+  usePushNotifications(isSignedIn && onboarding.loaded);
 
   useEffect(() => {
     void loadOnboarding();

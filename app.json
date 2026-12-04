@@ -15,6 +15,7 @@
       }
     },
     "android": {
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#F2B632",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -45,7 +46,8 @@
           "organization": "spurs-devs",
           "project": "spurs-vtu"
         }
-      ]
+      ],
+      ["expo-notifications", { "color": "#F2B632", "defaultChannel": "default" }]
     ],
     "experiments": {
       "typedRoutes": true,

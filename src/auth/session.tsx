@@ -15,6 +15,7 @@ import {
 import { configureApiClient } from '@/api/client';
 import { queryClient } from '@/api/query-client';
 import { reportError } from '@/lib/report-error';
+import { disablePush } from '@/notifications/push';
 import { SPURS_CLIENT_ID, SPURS_ISSUER } from './config';
 import { clearTokens, loadTokens, saveTokens } from './storage';
 
@@ -42,6 +43,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    void disablePush();
     tokens.current = { access: null, refresh: null };
     await clearTokens();
     queryClient.clear();
