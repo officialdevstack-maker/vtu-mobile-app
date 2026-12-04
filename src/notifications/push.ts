@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { registerDevice } from '@/api/account';
@@ -16,7 +17,7 @@ export async function registerForPush(prompt: boolean): Promise<boolean> {
 
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Orders and wallet',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: brand.marigold,
   });
 

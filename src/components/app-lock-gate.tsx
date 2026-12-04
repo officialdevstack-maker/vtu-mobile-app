@@ -54,7 +54,9 @@ export function AppLockGate({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (active && locked) void unlock();
+    if (!active || !locked) return;
+    const timer = setTimeout(() => void unlock(), 0);
+    return () => clearTimeout(timer);
   }, [active, locked, unlock]);
 
   async function leave() {

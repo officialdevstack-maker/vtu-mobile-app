@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
@@ -310,7 +310,7 @@ export default function MeScreen() {
                   label="Settings"
                   subtitle="App lock, notifications and theme"
                   icon={{ ios: 'gearshape.fill', android: 'settings', web: 'settings' }}
-                  onPress={() => router.push('/settings')}
+                  onPress={() => router.push('/settings' as Href)}
                 />
               </View>
             </>

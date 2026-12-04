@@ -1,4 +1,5 @@
 import { Linking, ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { errorMessage, isApiError } from '@/api/errors';
 import { useSession } from '@/auth/session';
@@ -36,9 +37,15 @@ type LoadingStateProps = {
   message?: string;
   slow?: boolean;
   compact?: boolean;
+  visual?: ReactNode;
 };
 
-export function LoadingState({ message = 'Loading…', slow = false, compact }: LoadingStateProps) {
+export function LoadingState({
+  message = 'Loading…',
+  slow = false,
+  compact,
+  visual,
+}: LoadingStateProps) {
   const colors = useColors();
   return (
     <View
@@ -47,7 +54,7 @@ export function LoadingState({ message = 'Loading…', slow = false, compact }: 
       accessibilityLabel={slow ? 'Still loading. Slow connection.' : message}
       accessibilityLiveRegion="polite"
       style={[styles.loading, compact ? styles.loadingCompact : styles.loadingFull]}>
-      <ActivityIndicator color={colors.text} size="large" />
+      {visual ?? <ActivityIndicator color={colors.text} size="large" />}
       <Text style={[styles.loadingText, { color: colors.text }]}>
         {slow ? 'Still working on it…' : message}
       </Text>
