@@ -1,5 +1,5 @@
-import { Linking, ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { errorMessage, isApiError } from '@/api/errors';
 import { useSession } from '@/auth/session';
@@ -54,7 +54,11 @@ export function LoadingState({
       accessibilityLabel={slow ? 'Still loading. Slow connection.' : message}
       accessibilityLiveRegion="polite"
       style={[styles.loading, compact ? styles.loadingCompact : styles.loadingFull]}>
-      {visual ?? <ActivityIndicator color={colors.text} size="large" />}
+      {visual ? (
+        <View style={styles.loadingVisual}>{visual}</View>
+      ) : (
+        <ActivityIndicator color={colors.text} size="large" />
+      )}
       <Text style={[styles.loadingText, { color: colors.text }]}>
         {slow ? 'Still working on it…' : message}
       </Text>
@@ -279,6 +283,7 @@ export function SuccessState({
 
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', gap: 12, alignSelf: 'stretch' },
+  loadingVisual: { alignSelf: 'stretch' },
   loadingFull: { paddingVertical: 48, paddingHorizontal: 16 },
   loadingCompact: { paddingVertical: 20, paddingHorizontal: 12 },
   loadingText: { fontSize: fontSize.md, fontWeight: '600', textAlign: 'center' },
