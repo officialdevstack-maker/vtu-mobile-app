@@ -1,6 +1,7 @@
 // src/api/account.ts
 
 import { api } from './client';
+import type { UserSettings } from './types';
 
 export type CashbackEntry = {
   reference: string;
@@ -69,3 +70,6 @@ export const previewPromo = (body: {
 
 export const registerDevice = (body: { kind: 'fcm'; token: string }) =>
   api.post<unknown>('/devices', body);
+
+export const updateProfile = (body: { phone: string | null; settings: UserSettings }) =>
+  api.patch<{ updated: boolean }>('/me', body);

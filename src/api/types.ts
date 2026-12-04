@@ -9,6 +9,19 @@ export type TxService = 'airtime' | 'data' | 'cable' | 'electricity' | 'wallet';
 export type TxDirection = 'debit' | 'credit';
 export type MeterType = 'prepaid' | 'postpaid';
 
+export type ThemeSetting = 'light' | 'dark' | 'system';
+export type UserSettings = {
+  notifyEmail: boolean;
+  notifySms: boolean;
+  notifyPush: boolean;
+  notifyTransactions: boolean;
+  notifyPromotions: boolean;
+  loginAlerts: boolean;
+  useCashbackDefault: boolean;
+  confirmPurchases: boolean;
+  theme: ThemeSetting;
+};
+
 export type Balance = { balance: number; currency: 'NGN' };
 export type AppConfig = {
   minimumVersion: string | null;
@@ -33,6 +46,7 @@ export type Me = {
   unreadCount: number;
   useCashbackDefault: boolean;
   confirmPurchases: boolean;
+  settings?: UserSettings;
 };
 
 export type AppNotification = {

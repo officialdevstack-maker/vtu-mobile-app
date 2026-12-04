@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { View, useColorScheme } from 'react-native';
 
 import { NetworkBanner } from '@/components/network-banner';
+import { AppLockGate } from '@/components/app-lock-gate';
 import { SplashOverlay } from '@/components/splash-overlay';
 import { StateView } from '@/components/state-view';
 import { AppGate } from '@/components/app-gate';
@@ -13,6 +14,7 @@ import { SessionProvider, useSession } from '@/auth/session';
 import { queryClient } from '@/api/query-client';
 import { usePendingReconciler } from '@/hooks/use-pending-reconciler';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
+import { useThemeSync } from '@/hooks/use-theme-sync';
 import { loadOnboarding, useOnboarding } from '@/onboarding/store';
 import { useColors } from '@/theme';
 
@@ -59,6 +61,7 @@ function RootNavigator() {
   const pendingRecovery = usePendingReconciler(isSignedIn);
 
   usePushNotifications(isSignedIn && onboarding.loaded);
+  useThemeSync(isSignedIn);
 
   useEffect(() => {
     void loadOnboarding();
@@ -101,6 +104,7 @@ function RootNavigator() {
           <Stack.Screen name="order/[reference]" options={{ ...headerOptions, title: 'Order' }} />
           <Stack.Screen name="fund" options={{ ...headerOptions, title: 'Add money' }} />
           <Stack.Screen name="notifications" options={{ ...headerOptions, title: 'Notifications' }} />
+          <Stack.Screen name="settings" options={{ ...headerOptions, title: 'Settings' }} />
           <Stack.Screen name="help" options={{ ...headerOptions, title: 'Help' }} />
           <Stack.Screen name="cashback" options={{ ...headerOptions, title: 'Cashback' }} />
           <Stack.Screen name="referrals" options={{ ...headerOptions, title: 'Referrals' }} />
@@ -114,6 +118,7 @@ function RootNavigator() {
           <Stack.Screen name="(auth)/login" />
         </Stack.Protected>
       </Stack>
+      <AppLockGate active={isSignedIn} />
     </View>
   );
 }

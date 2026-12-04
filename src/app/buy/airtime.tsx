@@ -71,11 +71,12 @@ export default function BuyAirtimeScreen() {
   const useCashback =
     cashbackAvailable && (cashbackChoice ?? me.data?.useCashbackDefault ?? false);
   const missingPin = !!me.data && !me.data.hasPin;
+  const payable = activePromo?.finalPrice ?? displayPrice;
   const lowBalance =
-    displayPrice !== null &&
+    payable !== null &&
     !useCashback &&
     balance.data !== undefined &&
-    displayPrice > balance.data.balance;
+    payable > balance.data.balance;
 
   function selectNetwork(id: string) {
     setPromo(null);

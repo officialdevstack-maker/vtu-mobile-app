@@ -57,7 +57,10 @@ export default function BuyDataScreen() {
     cashbackAvailable && (cashbackChoice ?? me.data?.useCashbackDefault ?? false);
   const missingPin = !!me.data && !me.data.hasPin;
   const lowBalance =
-    !!plan && !useCashback && balance.data !== undefined && plan.price > balance.data.balance;
+    !!plan &&
+    !useCashback &&
+    balance.data !== undefined &&
+    (activePromo?.finalPrice ?? plan.price) > balance.data.balance;
 
   function selectNetwork(id: string) {
     setPromo(null);

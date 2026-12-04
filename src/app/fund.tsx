@@ -93,9 +93,17 @@ export default function FundScreen() {
   });
 
   const temporary = useMutation({
-    mutationFn: createTemporaryAccount,
+    mutationFn: async (value: number): Promise<Waiting> => {
+      const before = await queryClient.fetchQuery({
+        queryKey: ['balance'],
+        queryFn: getBalance,
+        staleTime: 0,
+      });
+      const created = await createTemporaryAccount(value);
+      return { funding: created, startBalance: before.balance };
+    },
     onSuccess: (result) => {
-      setWaiting({ funding: result, startBalance: balance.data?.balance ?? 0 });
+      setWaiting(result);
       void queryClient.invalidateQueries({ queryKey: ['funding'] });
     },
   });
@@ -304,7 +312,7 @@ export default function FundScreen() {
         automaticallyAdjustKeyboardInsets>
         <View style={styles.content}>
           <Text style={[styles.balance, { color: colors.textSecondary }]}>
-            Wallet balance: {formatNaira(balance.data?.balance ?? 0)}
+            Wallet balance: {balance.data ? formatNaira(balance.data.balance) : '...'}
           </Text>
           {body}
         </View>

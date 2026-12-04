@@ -305,6 +305,13 @@ export default function MeScreen() {
                   icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
                   onPress={() => router.push('/pin')}
                 />
+                <MenuRow
+                  tone="neutral"
+                  label="Settings"
+                  subtitle="App lock, notifications and theme"
+                  icon={{ ios: 'gearshape.fill', android: 'settings', web: 'settings' }}
+                  onPress={() => router.push('/settings')}
+                />
               </View>
             </>
           )}

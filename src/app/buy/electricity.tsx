@@ -89,7 +89,7 @@ export default function BuyElectricityScreen() {
     amountIsValid &&
     !useCashback &&
     balance.data !== undefined &&
-    amount > balance.data.balance;
+    (activePromo?.finalPrice ?? amount) > balance.data.balance;
 
   async function goToConfirm() {
     setShowErrors(true);

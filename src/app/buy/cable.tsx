@@ -68,7 +68,10 @@ export default function BuyCableScreen() {
     cashbackAvailable && (cashbackChoice ?? me.data?.useCashbackDefault ?? false);
   const missingPin = !!me.data && !me.data.hasPin;
   const lowBalance =
-    !!plan && !useCashback && balance.data !== undefined && plan.price > balance.data.balance;
+    !!plan &&
+    !useCashback &&
+    balance.data !== undefined &&
+    (activePromo?.finalPrice ?? plan.price) > balance.data.balance;
 
   async function goToConfirm() {
     setShowErrors(true);

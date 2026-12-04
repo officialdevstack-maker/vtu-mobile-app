@@ -47,7 +47,13 @@
           "project": "spurs-vtu"
         }
       ],
-      ["expo-notifications", { "color": "#F2B632", "defaultChannel": "default" }]
+      ["expo-notifications", { "color": "#F2B632", "defaultChannel": "default" }],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow $(PRODUCT_NAME) to use Face ID to unlock your wallet."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

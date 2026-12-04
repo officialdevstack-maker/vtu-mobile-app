@@ -1,9 +1,9 @@
 // src/components/purchase-confirm.tsx
 
-import { router } from 'expo-router';
+import { router, usePreventRemove } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, Switch, Text, View, type TextInputInstance } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Platform, StyleSheet, Switch, Text, View, type TextInputInstance } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { Button } from '@/components/button';
@@ -52,6 +52,24 @@ export function PurchaseConfirm({
   const colors = useColors();
   const inputRef = useRef<TextInputInstance | null>(null);
   const pinError = flow.showPinError && flow.pin.length !== 4 ? 'Enter your 4-digit PIN.' : null;
+  const [leaving, setLeaving] = useState(false);
+
+  usePreventRemove(flow.isPaying || (flow.unknown && !leaving), ({ repeat }) => {
+    if (flow.isPaying) return;
+    const message = 'We have not confirmed this purchase. Check History before buying again.';
+    const leave = () => {
+      setLeaving(true);
+      repeat();
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(message)) leave();
+      return;
+    }
+    Alert.alert('Leave this purchase?', message, [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: leave },
+    ]);
+  });
 
   useEffect(() => {
     if (flow.payError) inputRef.current?.focus();

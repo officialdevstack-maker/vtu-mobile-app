@@ -103,6 +103,9 @@ export function usePurchaseFlow<TBody extends PurchaseBody>(
         );
       }
     },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['pending-purchases'] });
+    },
   });
 
   const check = useMutation({
