@@ -7,6 +7,7 @@ export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
 export type TxStatus = 'pending' | 'success' | 'failed';
 export type TxService = 'airtime' | 'data' | 'cable' | 'electricity' | 'wallet';
 export type TxDirection = 'debit' | 'credit';
+export type TransactionPlatform = 'app' | 'api' | 'bot' | 'web';
 export type MeterType = 'prepaid' | 'postpaid';
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
@@ -116,6 +117,7 @@ export type MeterVerification =
 export type TransactionItem = {
   reference: string;
   service: TxService;
+  platform: TransactionPlatform;
   title: string;
   amount: number;
   direction: TxDirection;
@@ -130,6 +132,7 @@ export type TransactionPage = { page: number; pageSize: number; total: number; i
 export type TransactionStatus = {
   reference: string;
   status: TxStatus;
+  platform: TransactionPlatform;
   title: string;
   failureReason: string | null;
 };
@@ -167,4 +170,9 @@ export type ElectricityPurchase = PurchaseBase & {
   amount: number;
   phone: string;
 };
-export type PurchaseResult = { reference: string; status: 'success' | 'pending'; message: string };
+export type PurchaseResult = {
+  reference: string;
+  status: 'success' | 'pending';
+  message: string;
+  platform: 'app';
+};
