@@ -8,6 +8,7 @@ const INSTALLATION_ID_KEY = "spur_installation_id";
 let cachedInstallationId: string | null = null;
 let registrationInFlight: Promise<string> | null = null;
 let registrationComplete = false;
+let registrationGeneration = 0;
 
 async function getInstallationId(): Promise<string> {
   if (cachedInstallationId) return cachedInstallationId;
@@ -27,6 +28,7 @@ async function getInstallationId(): Promise<string> {
 async function registerInstallation(): Promise<string> {
   if (registrationComplete) return getInstallationId();
   if (registrationInFlight) return registrationInFlight;
+  const generation = registrationGeneration;
   const pending = (async () => {
     const installationId = await getInstallationId();
     const appVersion = Constants.expoConfig?.version ?? "unknown";
@@ -41,7 +43,7 @@ async function registerInstallation(): Promise<string> {
 
   try {
     const installationId = await pending;
-    registrationComplete = true;
+    if (generation === registrationGeneration) registrationComplete = true;
     return installationId;
   } finally {
     if (registrationInFlight === pending) registrationInFlight = null;
@@ -53,12 +55,18 @@ export async function registerNativeAppInstallation(): Promise<void> {
   await registerInstallation();
 }
 
+export async function initializeNativeAppInstallation(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await getInstallationId();
+}
+
 export async function getNativeAppCheckToken(): Promise<string | null> {
   if (Platform.OS !== "android") return null;
   return registerInstallation();
 }
 
 export function clearNativeAppInstallationCache(): void {
+  registrationGeneration += 1;
   cachedInstallationId = null;
   registrationInFlight = null;
   registrationComplete = false;

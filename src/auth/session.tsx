@@ -17,6 +17,7 @@ import { queryClient } from '@/api/query-client';
 import {
   clearNativeAppInstallationCache,
   getNativeAppCheckToken,
+  initializeNativeAppInstallation,
   registerNativeAppInstallation,
 } from '@/lib/app-check';
 import { reportError } from '@/lib/report-error';
@@ -59,6 +60,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    void initializeNativeAppInstallation().catch(() => {
+      reportError({ source: 'app_installation.initialize' });
+    });
     void loadTokens()
       .then((session) => {
         if (!mounted) return;
