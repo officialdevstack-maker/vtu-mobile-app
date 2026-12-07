@@ -465,6 +465,40 @@ Required scope: `balance`
 
 The app may use the `useCashbackDefault` setting from `/api/v1/me` as the default `useCashback` purchase value.
 
+### App reward campaign
+
+The Android app can check and claim a configured app reward. Campaign reward types are `cashback`, `wallet`, `airtime`, or `data`. Cashback and wallet rewards may be a fixed naira amount or a percentage of the qualifying in-app purchase. Airtime and data rewards are sent to the registered phone; the customer chooses the network.
+
+```http
+GET /api/v1/rewards/app-download/status
+Authorization: Bearer <access-token>
+```
+
+Required scope: `balance`
+
+The response includes the campaign reward configuration, eligible networks, verification and purchase eligibility, claim status, and `canClaim`.
+
+To verify the official Android app, send the Firebase App Check token:
+
+```http
+POST /api/v1/rewards/app-download/verify
+Authorization: Bearer <access-token>
+X-Firebase-AppCheck: <app-check-token>
+```
+
+Required scope: `purchase`. Send an empty JSON object for a cash reward, or include `networkId` for airtime/data:
+
+```http
+POST /api/v1/rewards/app-download/claim
+Authorization: Bearer <access-token>
+X-Firebase-AppCheck: <app-check-token>
+Content-Type: application/json
+
+{}
+```
+
+For airtime/data, use `{"networkId":"mtn"}` instead. Only one successful claim is allowed per customer per campaign. Claiming requires App Check verification and a successful in-app purchase after verification.
+
 ---
 
 ## 6. Promotions

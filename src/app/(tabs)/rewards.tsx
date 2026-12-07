@@ -26,13 +26,39 @@ export default function RewardsScreen() {
   const referrals = useQuery({ queryKey: ['referrals'], queryFn: getReferrals });
   const appReward = useQuery({ queryKey: ['app-download-reward'], queryFn: getAppDownloadReward });
   const [selectedNetworkId, setSelectedNetworkId] = useState<string | null>(null);
+  const reward = appReward.data?.reward;
+  const needsNetwork = reward?.type === 'airtime' || reward?.type === 'data';
+  const rewardTitle =
+    reward?.type === 'cashback'
+      ? 'Cashback'
+      : reward?.type === 'wallet'
+        ? 'Main wallet credit'
+        : reward?.type === 'airtime'
+          ? 'Airtime'
+          : reward?.type === 'data'
+            ? `${reward.dataSizeMb % 1024 === 0 ? reward.dataSizeMb / 1024 : reward.dataSizeMb}${reward.dataSizeMb % 1024 === 0 ? 'GB' : 'MB'} data`
+            : 'App reward';
+  const rewardSummary =
+    reward?.type === 'cashback' || reward?.type === 'wallet'
+      ? reward.percentage
+        ? `${reward.value}% ${reward.type === 'wallet' ? 'wallet credit' : 'cashback'} based on your qualifying purchase.`
+        : `${formatNaira(reward.value)} ${reward.type === 'wallet' ? 'wallet credit' : 'cashback'}.`
+      : reward?.type === 'airtime'
+        ? `${formatNaira(reward.value)} airtime for your registered phone number.`
+        : reward?.type === 'data'
+          ? `${rewardTitle} for your registered phone number.`
+          : 'Claim your app reward after verifying this app and completing a qualifying purchase.';
   const verifyReward = useMutation({
     mutationFn: verifyAppDownloadReward,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['app-download-reward'] }),
   });
   const claimReward = useMutation({
     mutationFn: claimAppDownloadReward,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['app-download-reward'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['app-download-reward'] });
+      void queryClient.invalidateQueries({ queryKey: ['cashback'] });
+      void queryClient.invalidateQueries({ queryKey: ['balance'] });
+    },
   });
 
   return (
@@ -68,7 +94,7 @@ export default function RewardsScreen() {
                   size={19}
                 />
               </View>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>1GB app reward</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{rewardTitle}</Text>
             </View>
             {appReward.isLoading ? (
               <LoadingState compact />
@@ -76,23 +102,22 @@ export default function RewardsScreen() {
               <ErrorState compact error={appReward.error} onRetry={() => void appReward.refetch()} />
             ) : Platform.OS !== 'android' ? (
               <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                The 1GB app reward is available in the Android app only.
+                The app reward is available in the Android app only.
               </Text>
             ) : !appReward.data.active ? (
               <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                The 1GB app reward is not active right now.
+                The app reward is not active right now.
               </Text>
             ) : (
               <>
                 <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                  Verify this app and make a successful in-app purchase to claim one 1GB data bundle. It will be sent
-                  to your registered phone number only.
+                  {rewardSummary} Verify this app and make a successful in-app purchase to claim.
                 </Text>
-                {appReward.data.registeredPhone ? (
+                {needsNetwork && appReward.data.registeredPhone ? (
                   <Text style={[styles.detail, { color: colors.text }]}>
                     Registered number: {appReward.data.registeredPhone}
                   </Text>
-                ) : (
+                ) : needsNetwork && (
                   <Text style={[styles.detail, { color: colors.danger }]}>
                     Add a phone number to your profile before claiming.
                   </Text>
@@ -112,12 +137,12 @@ export default function RewardsScreen() {
                 )}
                 {appReward.data.claim?.status === 'success' && (
                   <Text style={[styles.detail, { color: colors.success }]}>
-                    Your 1GB reward has been delivered.
+                    Your {appReward.data.claim.rewardType} reward has been delivered.
                   </Text>
                 )}
                 {appReward.data.claim?.status === 'pending' && (
                   <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                    Your 1GB reward is being confirmed with the network.
+                    Your app reward is being confirmed.
                   </Text>
                 )}
                 {appReward.data.claim?.status === 'failed' && (
@@ -125,7 +150,7 @@ export default function RewardsScreen() {
                     The last delivery failed. You can try claiming again.
                   </Text>
                 )}
-                {appReward.data.canClaim && (
+                {appReward.data.canClaim && needsNetwork && (
                   <>
                     <Text style={[styles.detail, { color: colors.textSecondary }]}>
                       Confirm the network for your registered number:
@@ -152,7 +177,7 @@ export default function RewardsScreen() {
                       })}
                     </View>
                     <Button
-                      label="Claim 1GB reward"
+                      label={`Claim ${rewardTitle.toLowerCase()}`}
                       loading={claimReward.isPending}
                       disabled={!selectedNetworkId}
                       onPress={() => {
@@ -160,6 +185,13 @@ export default function RewardsScreen() {
                       }}
                     />
                   </>
+                )}
+                {appReward.data.canClaim && !needsNetwork && (
+                  <Button
+                    label={`Claim ${rewardTitle.toLowerCase()}`}
+                    loading={claimReward.isPending}
+                    onPress={() => claimReward.mutate(undefined)}
+                  />
                 )}
                 {appReward.data.claimedCount >= appReward.data.claimCap && !appReward.data.claim && (
                   <Text style={[styles.detail, { color: colors.textSecondary }]}>
