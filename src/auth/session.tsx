@@ -82,9 +82,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void initializeNativeAppCheck().catch(() => {
-      reportError({ source: 'app_check.initialize' });
-    });
     configureApiClient({
       getAccessToken: () => Promise.resolve(tokens.current.access),
       getAppCheckToken: getNativeAppCheckToken,
