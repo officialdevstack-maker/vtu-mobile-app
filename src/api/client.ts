@@ -82,7 +82,7 @@ async function send(
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
+        ...(appCheckToken ? { 'X-VTU-Install-ID': appCheckToken } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });

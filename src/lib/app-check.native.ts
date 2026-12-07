@@ -1,37 +1,65 @@
-import { Platform } from 'react-native';
-import { getApp } from '@react-native-firebase/app';
-import {
-  getToken,
-  initializeAppCheck,
-  ReactNativeFirebaseAppCheckProvider,
-  type AppCheck,
-} from '@react-native-firebase/app-check';
+import * as Crypto from "expo-crypto";
+import Constants from "expo-constants";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+import { api } from "@/api/client";
 
-let initialization: Promise<void> | null = null;
-let appCheckInstance: AppCheck | null = null;
+const INSTALLATION_ID_KEY = "spur_installation_id";
+let cachedInstallationId: string | null = null;
+let registrationInFlight: Promise<string> | null = null;
+let registrationComplete = false;
 
-export function initializeNativeAppCheck(): Promise<void> {
-  if (Platform.OS !== 'android') return Promise.resolve();
-  if (!initialization) {
-    initialization = (async () => {
-      const provider = new ReactNativeFirebaseAppCheckProvider();
-      provider.configure({
-        android: { provider: 'playIntegrity' },
-        apple: { provider: 'appAttestWithDeviceCheckFallback' },
-      });
-      appCheckInstance = initializeAppCheck(getApp(), {
-        provider,
-        isTokenAutoRefreshEnabled: true,
-      });
-    })();
+async function getInstallationId(): Promise<string> {
+  if (cachedInstallationId) return cachedInstallationId;
+
+  const storedId = await SecureStore.getItemAsync(INSTALLATION_ID_KEY);
+  if (storedId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedId)) {
+    cachedInstallationId = storedId;
+    return storedId;
   }
-  return initialization;
+
+  const installationId = Crypto.randomUUID();
+  await SecureStore.setItemAsync(INSTALLATION_ID_KEY, installationId);
+  cachedInstallationId = installationId;
+  return installationId;
+}
+
+async function registerInstallation(): Promise<string> {
+  if (registrationComplete) return getInstallationId();
+  if (registrationInFlight) return registrationInFlight;
+  const pending = (async () => {
+    const installationId = await getInstallationId();
+    const appVersion = Constants.expoConfig?.version ?? "unknown";
+    await api.post<{ registered: boolean }>("/app-installations/register", {
+      installationId,
+      appVersion,
+      osVersion: String(Platform.Version).slice(0, 40),
+    });
+    return installationId;
+  })();
+  registrationInFlight = pending;
+
+  try {
+    const installationId = await pending;
+    registrationComplete = true;
+    return installationId;
+  } finally {
+    if (registrationInFlight === pending) registrationInFlight = null;
+  }
+}
+
+export async function registerNativeAppInstallation(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await registerInstallation();
 }
 
 export async function getNativeAppCheckToken(): Promise<string | null> {
-  if (Platform.OS !== 'android') return null;
-  await initializeNativeAppCheck();
-  if (!appCheckInstance) throw new Error('Firebase App Check did not initialize.');
-  const result = await getToken(appCheckInstance);
-  return result.token;
+  if (Platform.OS !== "android") return null;
+  return registerInstallation();
+}
+
+export function clearNativeAppInstallationCache(): void {
+  cachedInstallationId = null;
+  registrationInFlight = null;
+  registrationComplete = false;
 }

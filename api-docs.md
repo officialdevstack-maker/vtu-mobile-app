@@ -478,26 +478,42 @@ Required scope: `balance`
 
 The response includes the campaign reward configuration, eligible networks (including the selected data-plan label where relevant), verification and purchase eligibility, claim status, and `canClaim`. `minimumPurchase` gives the minimum naira amount required for a successful in-app purchase to qualify; zero means any purchase amount qualifies.
 
-To verify the official Android app, send the Firebase App Check token:
+The Android client registers a random installation ID after sign-in. Registration is authenticated and limited to 10 attempts per customer per minute:
+
+```http
+POST /api/v1/app-installations/register
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "installationId": "550e8400-e29b-41d4-a716-446655440000",
+  "appVersion": "1.0.01",
+  "osVersion": "36"
+}
+```
+
+Required scope: `balance`. The server stores a hash of the ID and associates it with the signed-in customer. The reported app and OS versions are informational. This temporary registration is **not app attestation** and can be imitated by a modified client.
+
+For reward verification and claiming, the client sends the registered installation ID:
 
 ```http
 POST /api/v1/rewards/app-download/verify
 Authorization: Bearer <access-token>
-X-Firebase-AppCheck: <app-check-token>
+X-VTU-Install-ID: <installation-uuid>
 ```
 
-Required scope: `purchase`. Send an empty JSON object for a cash reward, or include `networkId` for airtime/data:
+Required scope: `balance`. To claim, send an empty JSON object for a cash reward, or include `networkId` for airtime/data:
 
 ```http
 POST /api/v1/rewards/app-download/claim
 Authorization: Bearer <access-token>
-X-Firebase-AppCheck: <app-check-token>
+X-VTU-Install-ID: <installation-uuid>
 Content-Type: application/json
 
 {}
 ```
 
-For airtime/data, use `{"networkId":"mtn"}` instead. Only one successful claim is allowed per customer per campaign. Claiming requires App Check verification and a successful in-app purchase after verification that meets `minimumPurchase`. Campaigns may have scheduled start and end times.
+Required scope: `purchase`. For airtime/data, use `{"networkId":"mtn"}` instead. Only one successful claim is allowed per customer per campaign. Claiming requires installation registration and a successful in-app purchase after verification that meets `minimumPurchase`. Campaigns may have scheduled start and end times.
 
 ---
 

@@ -14,7 +14,11 @@ import {
 
 import { configureApiClient } from '@/api/client';
 import { queryClient } from '@/api/query-client';
-import { getNativeAppCheckToken, initializeNativeAppCheck } from '@/lib/app-check';
+import {
+  clearNativeAppInstallationCache,
+  getNativeAppCheckToken,
+  registerNativeAppInstallation,
+} from '@/lib/app-check';
 import { reportError } from '@/lib/report-error';
 import { disablePush } from '@/notifications/push';
 import { SPURS_CLIENT_ID, SPURS_ISSUER } from './config';
@@ -38,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const tokens = useRef<TokenPair>({ access: null, refresh: null });
 
   const signIn = useCallback(async (nextAccessToken: string, nextRefreshToken?: string | null) => {
+    clearNativeAppInstallationCache();
     tokens.current = { access: nextAccessToken, refresh: nextRefreshToken ?? null };
     await saveTokens({ accessToken: nextAccessToken, refreshToken: nextRefreshToken ?? null });
     setAccessToken(nextAccessToken);
@@ -45,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     void disablePush();
+    clearNativeAppInstallationCache();
     tokens.current = { access: null, refresh: null };
     await clearTokens();
     queryClient.clear();
@@ -122,6 +128,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     });
   }, [signOut]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    void registerNativeAppInstallation().catch(() => {
+      reportError({ source: 'app_installation.register' });
+    });
+  }, [accessToken]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
