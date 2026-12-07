@@ -28,6 +28,7 @@ export type AppConfig = {
   minimumVersion: string | null;
   maintenance: boolean;
   maintenanceMessage: string | null;
+  appDownloadUrl?: string | null;
 };
 
 export type Me = {

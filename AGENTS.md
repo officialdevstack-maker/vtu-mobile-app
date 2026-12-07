@@ -146,6 +146,12 @@ Bodies and validation are in `api-docs.md`. Behavior you must keep:
 
 ## Conventions
 
+- **App versioning:** before each mobile release, increment `expo.version` by one patch release. Use zero-padded patch segments for the 0-9 cycle:
+  - `1.0.0` is the initial/current base until changed.
+  - `1.0.01`, `1.0.02`, `1.0.03`, ... `1.0.09`, then `1.0.10`.
+  - Increase the minor segment when starting a planned new feature line, such as `1.1.01`.
+  - Never reuse or decrease a published version. Keep the uploaded APK version, `expo.version`, and the admin minimum-app-version setting aligned.
+
 - `src/api/client.ts` is the only place that calls `fetch`. It adds the base URL and token, parses the envelope and throws `ApiError`. 15 second timeout.
 - One function per endpoint in `src/api/endpoints.ts` (or `account.ts`), typed. Screens call them through TanStack Query, never `fetch`.
 - Query keys: `["balance"]`, `["me"]`, `["config"]`, `["catalog", service]`, `["transactions", filters]`, `["order", reference]`. After a purchase, invalidate `["balance"]`, `["transactions"]` and `["me"]`.
