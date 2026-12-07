@@ -1,12 +1,18 @@
 // src/app/(tabs)/rewards.tsx
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getCashback, getReferrals } from '@/api/account';
+import {
+  claimAppDownloadReward,
+  getAppDownloadReward,
+  verifyAppDownloadReward,
+} from '@/api/app-download-reward';
 import { Button } from '@/components/button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -15,8 +21,19 @@ import { fontSize, radius, useColors } from '@/theme';
 
 export default function RewardsScreen() {
   const colors = useColors();
+  const queryClient = useQueryClient();
   const cashback = useQuery({ queryKey: ['cashback'], queryFn: getCashback });
   const referrals = useQuery({ queryKey: ['referrals'], queryFn: getReferrals });
+  const appReward = useQuery({ queryKey: ['app-download-reward'], queryFn: getAppDownloadReward });
+  const [selectedNetworkId, setSelectedNetworkId] = useState<string | null>(null);
+  const verifyReward = useMutation({
+    mutationFn: verifyAppDownloadReward,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['app-download-reward'] }),
+  });
+  const claimReward = useMutation({
+    mutationFn: claimAppDownloadReward,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['app-download-reward'] }),
+  });
 
   return (
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -24,10 +41,11 @@ export default function RewardsScreen() {
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl
-            refreshing={cashback.isRefetching || referrals.isRefetching}
+            refreshing={cashback.isRefetching || referrals.isRefetching || appReward.isRefetching}
             onRefresh={() => {
               void cashback.refetch();
               void referrals.refetch();
+              void appReward.refetch();
             }}
           />
         }>
@@ -39,6 +57,131 @@ export default function RewardsScreen() {
             <Text style={[styles.intro, { color: colors.textSecondary }]}>
               Cashback earned and rewards from inviting friends.
             </Text>
+          </View>
+
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.cardHeading}>
+              <View style={[styles.icon, { backgroundColor: `${colors.primary}33` }]}>
+                <SymbolView
+                  tintColor={colors.text}
+                  name={{ ios: 'gift.fill', android: 'redeem', web: 'redeem' }}
+                  size={19}
+                />
+              </View>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>1GB app reward</Text>
+            </View>
+            {appReward.isLoading ? (
+              <LoadingState compact />
+            ) : appReward.isError || !appReward.data ? (
+              <ErrorState compact error={appReward.error} onRetry={() => void appReward.refetch()} />
+            ) : Platform.OS !== 'android' ? (
+              <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                The 1GB app reward is available in the Android app only.
+              </Text>
+            ) : !appReward.data.active ? (
+              <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                The 1GB app reward is not active right now.
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                  Verify this app and make a successful in-app purchase to claim one 1GB data bundle. It will be sent
+                  to your registered phone number only.
+                </Text>
+                {appReward.data.registeredPhone ? (
+                  <Text style={[styles.detail, { color: colors.text }]}>
+                    Registered number: {appReward.data.registeredPhone}
+                  </Text>
+                ) : (
+                  <Text style={[styles.detail, { color: colors.error }]}>
+                    Add a phone number to your profile before claiming.
+                  </Text>
+                )}
+                {!appReward.data.installVerified && (
+                  <Button
+                    label="Verify this app"
+                    variant="secondary"
+                    loading={verifyReward.isPending}
+                    onPress={() => verifyReward.mutate()}
+                  />
+                )}
+                {appReward.data.installVerified && !appReward.data.hasQualifyingPurchase && (
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                    Complete a successful purchase in the app, then return here to claim your reward.
+                  </Text>
+                )}
+                {appReward.data.claim?.status === 'success' && (
+                  <Text style={[styles.detail, { color: colors.success }]}>
+                    Your 1GB reward has been delivered.
+                  </Text>
+                )}
+                {appReward.data.claim?.status === 'pending' && (
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                    Your 1GB reward is being confirmed with the network.
+                  </Text>
+                )}
+                {appReward.data.claim?.status === 'failed' && (
+                  <Text style={[styles.detail, { color: colors.error }]}>
+                    The last delivery failed. You can try claiming again.
+                  </Text>
+                )}
+                {appReward.data.canClaim && (
+                  <>
+                    <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                      Confirm the network for your registered number:
+                    </Text>
+                    <View style={styles.networks}>
+                      {appReward.data.networks.map((network) => {
+                        const selected = selectedNetworkId === network.id;
+                        return (
+                          <Pressable
+                            key={network.id}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected }}
+                            onPress={() => setSelectedNetworkId(network.id)}
+                            style={[
+                              styles.networkOption,
+                              {
+                                borderColor: selected ? colors.primary : colors.border,
+                                backgroundColor: selected ? `${colors.primary}22` : colors.surface,
+                              },
+                            ]}>
+                            <Text style={[styles.networkText, { color: colors.text }]}>{network.name}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <Button
+                      label="Claim 1GB reward"
+                      loading={claimReward.isPending}
+                      disabled={!selectedNetworkId}
+                      onPress={() => {
+                        if (selectedNetworkId) claimReward.mutate(selectedNetworkId);
+                      }}
+                    />
+                  </>
+                )}
+                {appReward.data.claimedCount >= appReward.data.claimCap && !appReward.data.claim && (
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                    All rewards in this campaign have been claimed.
+                  </Text>
+                )}
+                {verifyReward.isError && (
+                  <Text accessibilityRole="alert" style={[styles.detail, { color: colors.danger }]}>
+                    {verifyReward.error instanceof Error
+                      ? verifyReward.error.message
+                      : 'Could not verify the app. Try again.'}
+                  </Text>
+                )}
+                {claimReward.isError && (
+                  <Text accessibilityRole="alert" style={[styles.detail, { color: colors.danger }]}>
+                    {claimReward.error instanceof Error
+                      ? claimReward.error.message
+                      : 'Could not claim the reward. Try again.'}
+                  </Text>
+                )}
+              </>
+            )}
           </View>
 
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -148,5 +291,8 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.base },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   linkText: { fontSize: fontSize.base, fontWeight: '700' },
+  networks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  networkOption: { minHeight: 42, justifyContent: 'center', borderWidth: 1.5, borderRadius: radius, paddingHorizontal: 14 },
+  networkText: { fontSize: fontSize.base, fontWeight: '600' },
   pressed: { opacity: 0.85 },
 });

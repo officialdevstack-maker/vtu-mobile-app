@@ -14,6 +14,7 @@ import {
 
 import { configureApiClient } from '@/api/client';
 import { queryClient } from '@/api/query-client';
+import { getNativeAppCheckToken, initializeNativeAppCheck } from '@/lib/app-check';
 import { reportError } from '@/lib/report-error';
 import { disablePush } from '@/notifications/push';
 import { SPURS_CLIENT_ID, SPURS_ISSUER } from './config';
@@ -75,8 +76,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    void initializeNativeAppCheck().catch(() => {
+      reportError({ source: 'app_check.initialize' });
+    });
     configureApiClient({
       getAccessToken: () => Promise.resolve(tokens.current.access),
+      getAppCheckToken: getNativeAppCheckToken,
       refresh: async () => {
         const refreshToken = tokens.current.refresh;
         if (!refreshToken) {
