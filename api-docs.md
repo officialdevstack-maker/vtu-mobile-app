@@ -476,7 +476,7 @@ Authorization: Bearer <access-token>
 
 Required scope: `balance`
 
-The response includes the campaign reward configuration, eligible networks, verification and purchase eligibility, claim status, and `canClaim`.
+The response includes the campaign reward configuration, eligible networks (including the selected data-plan label where relevant), verification and purchase eligibility, claim status, and `canClaim`. `minimumPurchase` gives the minimum naira amount required for a successful in-app purchase to qualify; zero means any purchase amount qualifies.
 
 To verify the official Android app, send the Firebase App Check token:
 
@@ -497,7 +497,7 @@ Content-Type: application/json
 {}
 ```
 
-For airtime/data, use `{"networkId":"mtn"}` instead. Only one successful claim is allowed per customer per campaign. Claiming requires App Check verification and a successful in-app purchase after verification.
+For airtime/data, use `{"networkId":"mtn"}` instead. Only one successful claim is allowed per customer per campaign. Claiming requires App Check verification and a successful in-app purchase after verification that meets `minimumPurchase`. Campaigns may have scheduled start and end times.
 
 ---
 

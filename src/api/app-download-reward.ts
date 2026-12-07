@@ -3,6 +3,7 @@ import { api } from './client';
 export type AppDownloadRewardStatus = {
   active: boolean;
   endsAt: string | null;
+  minimumPurchase: number;
   reward: {
     type: 'cashback' | 'wallet' | 'airtime' | 'data';
     value: number;
@@ -14,7 +15,7 @@ export type AppDownloadRewardStatus = {
   installVerified: boolean;
   hasQualifyingPurchase: boolean;
   registeredPhone: string | null;
-  networks: { id: string; name: string }[];
+  networks: { id: string; name: string; rewardLabel?: string }[];
   claim: {
     transactionId: string | null;
     networkId: string | null;

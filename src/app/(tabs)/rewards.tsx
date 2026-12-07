@@ -36,7 +36,7 @@ export default function RewardsScreen() {
         : reward?.type === 'airtime'
           ? 'Airtime'
           : reward?.type === 'data'
-            ? `${reward.dataSizeMb % 1024 === 0 ? reward.dataSizeMb / 1024 : reward.dataSizeMb}${reward.dataSizeMb % 1024 === 0 ? 'GB' : 'MB'} data`
+              ? 'Data reward'
             : 'App reward';
   const rewardSummary =
     reward?.type === 'cashback' || reward?.type === 'wallet'
@@ -46,7 +46,7 @@ export default function RewardsScreen() {
       : reward?.type === 'airtime'
         ? `${formatNaira(reward.value)} airtime for your registered phone number.`
         : reward?.type === 'data'
-          ? `${rewardTitle} for your registered phone number.`
+          ? `A data plan for your registered phone number.`
           : 'Claim your app reward after verifying this app and completing a qualifying purchase.';
   const verifyReward = useMutation({
     mutationFn: verifyAppDownloadReward,
@@ -113,6 +113,11 @@ export default function RewardsScreen() {
                 <Text style={[styles.detail, { color: colors.textSecondary }]}>
                   {rewardSummary} Verify this app and make a successful in-app purchase to claim.
                 </Text>
+                {appReward.data.minimumPurchase > 0 && (
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                    Qualifying purchases must be at least {formatNaira(appReward.data.minimumPurchase)}.
+                  </Text>
+                )}
                 {needsNetwork && appReward.data.registeredPhone ? (
                   <Text style={[styles.detail, { color: colors.text }]}>
                     Registered number: {appReward.data.registeredPhone}
@@ -171,7 +176,9 @@ export default function RewardsScreen() {
                                 backgroundColor: selected ? `${colors.primary}22` : colors.surface,
                               },
                             ]}>
-                            <Text style={[styles.networkText, { color: colors.text }]}>{network.name}</Text>
+                            <Text style={[styles.networkText, { color: colors.text }]}>
+                              {network.name}{network.rewardLabel ? ` · ${network.rewardLabel}` : ''}
+                            </Text>
                           </Pressable>
                         );
                       })}
