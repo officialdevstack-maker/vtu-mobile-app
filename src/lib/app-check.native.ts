@@ -6,23 +6,36 @@ import { api } from "@/api/client";
 
 const INSTALLATION_ID_KEY = "spur_installation_id";
 let cachedInstallationId: string | null = null;
+let installationIdInFlight: Promise<string> | null = null;
 let registrationInFlight: Promise<string> | null = null;
 let registrationComplete = false;
 let registrationGeneration = 0;
 
 async function getInstallationId(): Promise<string> {
   if (cachedInstallationId) return cachedInstallationId;
+  if (installationIdInFlight) return installationIdInFlight;
 
-  const storedId = await SecureStore.getItemAsync(INSTALLATION_ID_KEY);
-  if (storedId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedId)) {
-    cachedInstallationId = storedId;
-    return storedId;
+  const pending = (async () => {
+    const storedId = await SecureStore.getItemAsync(INSTALLATION_ID_KEY);
+    if (
+      storedId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedId)
+    ) {
+      cachedInstallationId = storedId;
+      return storedId;
+    }
+
+    const installationId = Crypto.randomUUID();
+    await SecureStore.setItemAsync(INSTALLATION_ID_KEY, installationId);
+    cachedInstallationId = installationId;
+    return installationId;
+  })();
+  installationIdInFlight = pending;
+  try {
+    return await pending;
+  } finally {
+    if (installationIdInFlight === pending) installationIdInFlight = null;
   }
-
-  const installationId = Crypto.randomUUID();
-  await SecureStore.setItemAsync(INSTALLATION_ID_KEY, installationId);
-  cachedInstallationId = installationId;
-  return installationId;
 }
 
 async function registerInstallation(): Promise<string> {
@@ -67,7 +80,6 @@ export async function getNativeAppCheckToken(): Promise<string | null> {
 
 export function clearNativeAppInstallationCache(): void {
   registrationGeneration += 1;
-  cachedInstallationId = null;
   registrationInFlight = null;
   registrationComplete = false;
 }
