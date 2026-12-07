@@ -93,7 +93,7 @@ export default function RewardsScreen() {
                     Registered number: {appReward.data.registeredPhone}
                   </Text>
                 ) : (
-                  <Text style={[styles.detail, { color: colors.error }]}>
+                  <Text style={[styles.detail, { color: colors.danger }]}>
                     Add a phone number to your profile before claiming.
                   </Text>
                 )}
@@ -121,7 +121,7 @@ export default function RewardsScreen() {
                   </Text>
                 )}
                 {appReward.data.claim?.status === 'failed' && (
-                  <Text style={[styles.detail, { color: colors.error }]}>
+                  <Text style={[styles.detail, { color: colors.danger }]}>
                     The last delivery failed. You can try claiming again.
                   </Text>
                 )}
