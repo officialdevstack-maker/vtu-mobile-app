@@ -10,6 +10,7 @@ const TIMEOUT_MS = 15_000;
 
 export type AuthHandlers = {
   getAccessToken: () => Promise<string | null>;
+  getAppCheckToken?: () => Promise<string | null>;
   refresh: () => Promise<string | null>;
   onSignedOut: () => void;
 };
@@ -64,7 +65,13 @@ function buildQuery(params?: Record<string, string | number | undefined>): strin
   return text ? `?${text}` : '';
 }
 
-async function send(method: Method, url: string, token: string | null, body?: unknown) {
+async function send(
+  method: Method,
+  url: string,
+  token: string | null,
+  body?: unknown,
+  appCheckToken?: string | null,
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -75,6 +82,7 @@ async function send(method: Method, url: string, token: string | null, body?: un
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -110,6 +118,7 @@ async function request<T>(
   method: Method,
   path: string,
   options: { query?: Record<string, string | number | undefined>; body?: unknown } = {},
+  requireAppCheck = false,
 ): Promise<T> {
   try {
     if (!BASE_URL) {
@@ -122,7 +131,8 @@ async function request<T>(
 
     const url = `${BASE_URL}${path}${buildQuery(options.query)}`;
     const token = (await handlers?.getAccessToken()) ?? null;
-    let response = await send(method, url, token, options.body);
+    const appCheckToken = requireAppCheck ? (await handlers?.getAppCheckToken?.()) ?? null : null;
+    let response = await send(method, url, token, options.body, appCheckToken);
 
     if (response.status === 401 && handlers) {
       const fresh = await refreshOnce();
@@ -130,7 +140,7 @@ async function request<T>(
         handlers.onSignedOut();
         return await parse<T>(response);
       }
-      response = await send(method, url, fresh, options.body);
+      response = await send(method, url, fresh, options.body, appCheckToken);
       if (response.status === 401) handlers.onSignedOut();
     }
 
@@ -145,6 +155,7 @@ export const api = {
   get: <T>(path: string, query?: Record<string, string | number | undefined>) =>
     request<T>('GET', path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
+  postWithAppCheck: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }, true),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
   delete: <T>(path: string) => request<T>('DELETE', path),
 };
