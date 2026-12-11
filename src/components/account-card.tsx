@@ -2,19 +2,17 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { FundingAccount } from '@/api/types';
 import { MIN_TOUCH, radius, useColors } from '@/theme';
 
 type AccountCardProps = {
-  title: string;
   account: FundingAccount;
-  children?: ReactNode;
 };
 
-export function AccountCard({ title, account, children }: AccountCardProps) {
+export function AccountCard({ account }: AccountCardProps) {
   const colors = useColors();
   const [copied, setCopied] = useState(false);
 
@@ -31,9 +29,6 @@ export function AccountCard({ title, account, children }: AccountCardProps) {
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-        {title}
-      </Text>
       <View style={styles.numberRow}>
         <View accessible accessibilityLabel={`Account number ${account.accountNumber.split('').join(' ')}`}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>Account number</Text>
@@ -70,14 +65,12 @@ export function AccountCard({ title, account, children }: AccountCardProps) {
         <Text style={[styles.label, { color: colors.textSecondary }]}>Account name</Text>
         <Text style={[styles.value, { color: colors.text }]}>{account.accountName}</Text>
       </View>
-      {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
-  title: { fontSize: 16, fontWeight: '700' },
   numberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   label: { fontSize: 13 },
   number: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: 1 },
