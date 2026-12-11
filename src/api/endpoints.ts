@@ -23,7 +23,7 @@ import type {
   SmartcardVerification,
   SupportTicketCreated,
   SupportTicketInput,
-  TemporaryFunding,
+  FundingProvider,
   TransactionFilters,
   TransactionPage,
   TransactionStatus,
@@ -42,9 +42,8 @@ export const getNotifications = () =>
   api.get<NotificationList>('/notifications', { limit: 50 });
 export const markNotificationsRead = () => api.post<{ read: boolean }>('/notifications/read');
 export const getFunding = () => api.get<FundingOptions>('/wallet/funding');
-export const createPermanentAccount = () => api.post<FundingAccount>('/wallet/funding/permanent');
-export const createTemporaryAccount = (amount: number) =>
-  api.post<TemporaryFunding>('/wallet/funding/temporary', { amount });
+export const createPermanentAccount = (provider: FundingProvider) =>
+  api.post<FundingAccount>('/wallet/funding/permanent', { provider });
 export const createSupportTicket = (body: SupportTicketInput) =>
   api.post<SupportTicketCreated>('/support', body);
 export const getAirtimeCatalog = () => api.get<AirtimeCatalog>('/catalog/airtime');

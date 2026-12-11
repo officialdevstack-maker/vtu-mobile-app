@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { configureApiClient } from '@/api/client';
+import { createPermanentAccount, getFunding } from '@/api/endpoints';
 import { queryClient } from '@/api/query-client';
 import {
   clearNativeAppInstallationCache,
@@ -41,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const tokens = useRef<TokenPair>({ access: null, refresh: null });
+  const fundingSetupAttempted = useRef(false);
 
   const signIn = useCallback(async (nextAccessToken: string, nextRefreshToken?: string | null) => {
     clearNativeAppInstallationCache();
@@ -135,6 +137,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void registerNativeAppInstallation().catch(() => {
       reportError({ source: 'app_installation.register' });
     });
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) {
+      fundingSetupAttempted.current = false;
+      return;
+    }
+    if (fundingSetupAttempted.current) return;
+    fundingSetupAttempted.current = true;
+
+    void (async () => {
+      try {
+        const funding = await getFunding();
+        const providersToCreate = funding.availableProviders.filter((provider) => {
+          if (provider === 'flutterwave') {
+            return !funding.permanent && !funding.permanentStatus;
+          }
+          return !funding.paymentPoint && !funding.paymentPointStatus;
+        });
+        const results = await Promise.allSettled(
+          providersToCreate.map((provider) => createPermanentAccount(provider)),
+        );
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            reportError({
+              source: 'funding.auto_create_account',
+              tags: { provider: providersToCreate[index] },
+            });
+          }
+        });
+      } catch {
+        reportError({ source: 'funding.auto_create_accounts' });
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: ['funding'] });
+        void queryClient.invalidateQueries({ queryKey: ['balance'] });
+      }
+    })();
   }, [accessToken]);
 
   const value = useMemo<SessionContextValue>(

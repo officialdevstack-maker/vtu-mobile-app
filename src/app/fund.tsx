@@ -1,264 +1,138 @@
-// src/app/fund.tsx
-
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  createPermanentAccount,
-  createTemporaryAccount,
-  getBalance,
-  getFunding,
-} from '@/api/endpoints';
+import { createPermanentAccount, getBalance, getFunding } from '@/api/endpoints';
 import { errorMessage } from '@/api/errors';
-import type { TemporaryFunding } from '@/api/types';
+import type { FundingProvider } from '@/api/types';
 import { AccountCard } from '@/components/account-card';
 import { Button } from '@/components/button';
 import { ErrorState, LoadingState } from '@/components/states';
-import { TextField } from '@/components/text-field';
 import { MaxContentWidth } from '@/constants/theme';
 import { formatLagosDate, formatNaira } from '@/lib/format';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
-import { radius, useColors } from '@/theme';
+import { useColors } from '@/theme';
 
-const DEFAULT_MIN_AMOUNT = 100;
-const MAX_AMOUNT = 1_000_000;
-const POLL_MS = 5_000;
-
-type Waiting = { funding: TemporaryFunding; startBalance: number };
+const PROVIDERS: { id: FundingProvider; name: string }[] = [
+  { id: 'flutterwave', name: 'Flutterwave' },
+  { id: 'paymentpoint', name: 'PaymentPoint' },
+];
 
 export default function FundScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
-  const [amountText, setAmountText] = useState('');
-  const [showErrors, setShowErrors] = useState(false);
-  const [waiting, setWaiting] = useState<Waiting | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [failedProvider, setFailedProvider] = useState<FundingProvider | null>(null);
 
   const funding = useQuery({
     queryKey: ['funding'],
     queryFn: getFunding,
-    refetchInterval: (query) => {
-      if (!waiting) return false;
-      const needsReview = query.state.data?.pending.some(
-        (item) => item.reference === waiting.funding.reference && item.status === 'review',
-      );
-      const currentBalance = queryClient.getQueryData<{ balance: number }>(['balance'])?.balance ?? 0;
-      if (needsReview || currentBalance > waiting.startBalance) return false;
-      return POLL_MS;
-    },
   });
   const slow = useSlowLoading(funding.isLoading);
-  const reviewRequired = !!waiting && funding.data?.pending.some(
-    (item) => item.reference === waiting.funding.reference && item.status === 'review',
-  );
   const balance = useQuery({
     queryKey: ['balance'],
     queryFn: getBalance,
-    refetchInterval: (query) => {
-      if (!waiting || reviewRequired) return false;
-      if (waiting.funding.expiresAt && Date.parse(waiting.funding.expiresAt) <= Date.now()) return false;
-      return (query.state.data?.balance ?? 0) > waiting.startBalance ? false : POLL_MS;
-    },
   });
-
-  useEffect(() => {
-    if (!waiting?.funding.expiresAt || reviewRequired) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [reviewRequired, waiting]);
-
-  const credited = !!waiting && (balance.data?.balance ?? 0) > waiting.startBalance;
-  const expired =
-    !!waiting &&
-    !credited &&
-    !!waiting.funding.expiresAt &&
-    Date.parse(waiting.funding.expiresAt) <= now;
-
-  useEffect(() => {
-    if (!credited) return;
-    void queryClient.invalidateQueries({ queryKey: ['transactions'] });
-    void queryClient.invalidateQueries({ queryKey: ['funding'] });
-    void queryClient.invalidateQueries({ queryKey: ['me'] });
-  }, [credited, queryClient]);
-
-  const permanent = useMutation({
+  const accountMutation = useMutation({
     mutationFn: createPermanentAccount,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['funding'] });
-      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    onSuccess: async () => {
+      setFailedProvider(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['funding'] }),
+        queryClient.invalidateQueries({ queryKey: ['balance'] }),
+        queryClient.invalidateQueries({ queryKey: ['me'] }),
+      ]);
     },
   });
 
-  const temporary = useMutation({
-    mutationFn: async (value: number): Promise<Waiting> => {
-      const before = await queryClient.fetchQuery({
-        queryKey: ['balance'],
-        queryFn: getBalance,
-        staleTime: 0,
-      });
-      const created = await createTemporaryAccount(value);
-      return { funding: created, startBalance: before.balance };
-    },
-    onSuccess: (result) => {
-      setWaiting(result);
-      void queryClient.invalidateQueries({ queryKey: ['funding'] });
-    },
-  });
-
-  const amount = amountText === '' ? Number.NaN : Number(amountText);
-  const minimumAmount =
-    (funding.data?.minimumDepositKobo ?? DEFAULT_MIN_AMOUNT * 100) / 100;
-  const amountIsValid = Number.isInteger(amount) && amount >= minimumAmount && amount <= MAX_AMOUNT;
-  const amountError =
-    showErrors && !amountIsValid
-      ? `Enter a whole amount from ${formatNaira(minimumAmount)} to ${formatNaira(MAX_AMOUNT)}.`
-      : null;
-
-  function submitPermanentAccount() {
-    if (permanent.isPending) return;
-    permanent.mutate();
+  function retryAccount(provider: FundingProvider) {
+    setFailedProvider(provider);
+    accountMutation.mutate(provider);
   }
 
-  function submitAmount() {
-    setShowErrors(true);
-    if (!amountIsValid || temporary.isPending) return;
-    temporary.mutate(amount);
-  }
-
-  function reset() {
-    setWaiting(null);
-    setAmountText('');
-    setShowErrors(false);
-    temporary.reset();
-  }
-
-  let body;
+  let fundingContent;
   if (funding.isLoading) {
-    body = <LoadingState slow={slow} />;
+    fundingContent = <LoadingState slow={slow} />;
   } else if (funding.isError || !funding.data) {
-    body = <ErrorState error={funding.error} onRetry={() => void funding.refetch()} />;
+    fundingContent = <ErrorState error={funding.error} onRetry={() => void funding.refetch()} />;
   } else {
-    const pending = funding.data.pending;
-    body = (
+    const { data } = funding;
+    const availableProviders = new Set(data.availableProviders);
+    const creatingProviders = PROVIDERS.filter((provider) => {
+      const status =
+        provider.id === 'flutterwave' ? data.permanentStatus : data.paymentPointStatus;
+      return status === 'creating';
+    });
+
+    fundingContent = (
       <>
-        {funding.data.permanent ? (
-          <AccountCard title="Your wallet account" account={funding.data.permanent}>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Transfers to this account are credited to your wallet once they are confirmed.
-            </Text>
-          </AccountCard>
-        ) : (
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
-              Get a permanent account
-            </Text>
-            <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Get an account number that always funds your wallet. Your account is created using
-              funding details configured securely by Spur.
-            </Text>
-            {permanent.isError ? (
-              <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
-                {errorMessage(permanent.error)}
-              </Text>
-            ) : null}
-            <Button
-              label="Create account"
-              onPress={submitPermanentAccount}
-              disabled={permanent.isPending}
-              loading={permanent.isPending}
-            />
-          </View>
-        )}
-
-        {waiting ? (
-          <AccountCard title="Transfer to this account" account={waiting.funding}>
-            <View style={styles.detail}>
-              <Text style={[styles.note, { color: colors.textSecondary }]}>Amount to send</Text>
-              <Text style={[styles.amount, { color: colors.text }]}>{formatNaira(waiting.funding.amount)}</Text>
-            </View>
-            {waiting.funding.expiresAt ? (
-              <View style={styles.detail}>
-                <Text style={[styles.note, { color: colors.textSecondary }]}>Expires</Text>
-                <Text style={[styles.value, { color: colors.text }]}>
-                  {formatLagosDate(waiting.funding.expiresAt)}
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
+            Bank-transfer accounts
+          </Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
+            Transfer to any account below. Your wallet is credited after the payment provider confirms the deposit.
+          </Text>
+          {data.accounts.map((account) => {
+            const providerName = PROVIDERS.find((provider) => provider.id === account.provider)?.name;
+            return (
+              <AccountCard
+                key={`${account.bankName.toLowerCase()}-${account.accountNumber}`}
+                title={providerName ? `${providerName} account` : 'Bank-transfer account'}
+                account={account}>
+                <Text style={[styles.note, { color: colors.textSecondary }]}>
+                  Wallet credit is updated after the transfer is confirmed.
                 </Text>
-              </View>
-            ) : null}
-            <View
+              </AccountCard>
+            );
+          })}
+          {creatingProviders.map((provider) => (
+            <Text
+              key={provider.id}
               accessibilityLiveRegion="polite"
-              style={[styles.status, { backgroundColor: colors.background, borderColor: colors.border }]}>
-              {credited ? (
-                <Text style={[styles.statusText, { color: colors.success }]}>
-                  Payment received. Your wallet has been credited.
+              style={[styles.note, { color: colors.textSecondary }]}>
+              {provider.name} account setup is still in progress. Contact support before trying again.
+            </Text>
+          ))}
+          {PROVIDERS.filter(
+            (provider) =>
+              availableProviders.has(provider.id) &&
+              (provider.id === 'flutterwave'
+                ? !data.permanent && !data.permanentStatus
+                : !data.paymentPoint && !data.paymentPointStatus),
+          ).map((provider) => (
+            <View key={provider.id} style={styles.providerAction}>
+              {accountMutation.isError && failedProvider === provider.id ? (
+                <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
+                  {errorMessage(accountMutation.error)}
                 </Text>
-              ) : reviewRequired ? (
-                <Text style={[styles.statusText, { color: colors.text }]}>
-                  Payment received. Wallet credit is waiting for review.
-                </Text>
-              ) : expired ? (
-                <Text style={[styles.statusText, { color: colors.danger }]}>
-                  This account has expired. If you already sent money, check History before trying again.
-                </Text>
-              ) : (
-                <View style={styles.waitRow}>
-                  <ActivityIndicator color={colors.text} />
-                  <Text style={[styles.statusText, { color: colors.text }]}>
-                    Waiting for your transfer. This updates on its own.
-                  </Text>
-                </View>
-              )}
+              ) : null}
+              <Button
+                label={`Set up ${provider.name} account`}
+                onPress={() => retryAccount(provider.id)}
+                disabled={accountMutation.isPending}
+                loading={accountMutation.isPending && failedProvider === provider.id}
+              />
             </View>
-            {credited || expired || reviewRequired ? (
-              <Button label="Fund again" variant="secondary" onPress={reset} />
-            ) : null}
-          </AccountCard>
-        ) : (
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
-              Fund with a one-time account
-            </Text>
+          ))}
+          {data.accounts.length === 0 &&
+          creatingProviders.length === 0 &&
+          data.availableProviders.length === 0 ? (
             <Text style={[styles.note, { color: colors.textSecondary }]}>
-              Choose an amount and we give you a temporary account number to transfer it to.
+              Bank-transfer funding is not available right now. Please contact support.
             </Text>
-            <TextField
-              label="Amount (₦)"
-              value={amountText}
-              onChangeText={(text) => setAmountText(text.replace(/\D/g, '').slice(0, 7))}
-              placeholder="5000"
-              keyboardType="number-pad"
-              error={amountError}
-              hint={`From ${formatNaira(minimumAmount)} to ${formatNaira(MAX_AMOUNT)}`}
-              editable={!temporary.isPending}
-              onSubmitEditing={submitAmount}
-            />
-            {temporary.isError ? (
-              <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
-                {errorMessage(temporary.error)}
-              </Text>
-            ) : null}
-            <Button label="Get account number" onPress={submitAmount} loading={temporary.isPending} />
-          </View>
-        )}
+          ) : null}
+        </View>
 
-        {pending.length > 0 ? (
+        {data.pending.length > 0 ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
               Pending transfers
             </Text>
-            {pending.map((item) => (
-              <View
-                key={item.reference}
-                accessible
-                accessibilityLabel={`${formatNaira(item.amountKobo / 100)}${
-                  item.bankName && item.accountNumber
-                    ? ` to ${item.bankName}, account ${item.accountNumber}`
-                    : ''
-                }`}
-                style={styles.pendingRow}>
+            {data.pending.map((item) => (
+              <View key={item.reference} style={styles.pendingRow}>
                 <View style={styles.pendingText}>
-                  <Text style={[styles.value, styles.left, { color: colors.text }]}>
+                  <Text style={[styles.value, { color: colors.text }]}>
                     {formatNaira(item.amountKobo / 100)}
                   </Text>
                   {item.bankName && item.accountNumber ? (
@@ -266,7 +140,7 @@ export default function FundScreen() {
                       {item.bankName} · {item.accountNumber}
                     </Text>
                   ) : (
-                    <Text style={[styles.note, { color: colors.textSecondary }]}>Preparing account</Text>
+                    <Text style={[styles.note, { color: colors.textSecondary }]}>Preparing transfer</Text>
                   )}
                   {item.status === 'review' ? (
                     <Text style={[styles.note, { color: colors.textSecondary }]}>
@@ -289,15 +163,34 @@ export default function FundScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
+      <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
-          <Text style={[styles.balance, { color: colors.textSecondary }]}>
-            Wallet balance: {balance.data ? formatNaira(balance.data.balance) : '...'}
-          </Text>
-          {body}
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceCopy}>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>Wallet balance</Text>
+              <Text style={[styles.balance, { color: colors.text }]}>
+                {balance.isLoading
+                  ? 'Loading…'
+                  : balance.data
+                    ? formatNaira(balance.data.balance)
+                    : 'Unavailable'}
+              </Text>
+              {balance.isError ? (
+                <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
+                  {errorMessage(balance.error)}
+                </Text>
+              ) : null}
+            </View>
+            <Button
+              label="Refresh"
+              variant="secondary"
+              onPress={() => void balance.refetch()}
+              disabled={balance.isFetching}
+              loading={balance.isFetching}
+              accessibilityLabel="Refresh wallet balance"
+            />
+          </View>
+          {fundingContent}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -308,20 +201,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { alignItems: 'center', padding: 16 },
   content: { width: '100%', maxWidth: MaxContentWidth, gap: 16 },
-  state: { paddingVertical: 24 },
-  gap: { gap: 12 },
-  balance: { fontSize: 14 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  balanceCopy: { flex: 1, gap: 4 },
+  balance: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   note: { fontSize: 13, lineHeight: 18 },
   error: { fontSize: 14, fontWeight: '600' },
-  detail: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  amount: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  value: { fontSize: 15, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  left: { textAlign: 'left' },
-  status: { borderRadius: radius, borderWidth: 1, padding: 12 },
-  statusText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  waitRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  providerAction: { gap: 8 },
   pendingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   pendingText: { flex: 1, gap: 2 },
+  value: { fontSize: 15, fontWeight: '600' },
 });

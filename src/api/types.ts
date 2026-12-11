@@ -61,6 +61,9 @@ export type AppNotification = {
 export type NotificationList = { items: AppNotification[] };
 
 export type FundingAccount = { accountNumber: string; bankName: string; accountName: string };
+export type FundingProvider = 'flutterwave' | 'paymentpoint';
+export type FundingAccountStatus = 'creating' | 'active';
+export type FundingAccountSummary = FundingAccount & { provider: FundingProvider };
 export type PendingFunding = {
   reference: string;
   amountKobo: number;
@@ -71,13 +74,12 @@ export type PendingFunding = {
 };
 export type FundingOptions = {
   permanent: FundingAccount | null;
+  permanentStatus: FundingAccountStatus | null;
+  paymentPoint: FundingAccount | null;
+  paymentPointStatus: FundingAccountStatus | null;
+  availableProviders: FundingProvider[];
+  accounts: FundingAccountSummary[];
   pending: PendingFunding[];
-  minimumDepositKobo: number;
-};
-export type TemporaryFunding = FundingAccount & {
-  amount: number;
-  reference: string;
-  expiresAt: string | null;
 };
 
 export type SupportTicketInput = { subject: string; body: string; transactionId?: string };

@@ -60,11 +60,7 @@ For example:
 }
 ```
 
-Do not round or convert currency in the app. The server already calculates wallet and package values. Temporary funding accepts:
-
-- Minimum: the configured provider minimum, returned as `minimumDepositKobo` by the funding endpoint (defaults to `100` naira)
-- Maximum: `1,000,000`
-- Maximum precision: two decimal places
+Do not round or convert currency in the app. The server already calculates wallet and package values.
 
 ### JSON responses
 
@@ -334,6 +330,28 @@ Required scope: `balance`
       "bankName": "Example Bank",
       "accountName": "Customer Name"
     },
+    "permanentStatus": "active",
+    "paymentPoint": {
+      "accountNumber": "0987654321",
+      "bankName": "Another Bank",
+      "accountName": "Customer Name"
+    },
+    "paymentPointStatus": "active",
+    "availableProviders": ["flutterwave", "paymentpoint"],
+    "accounts": [
+      {
+        "provider": "flutterwave",
+        "accountNumber": "1234567890",
+        "bankName": "Example Bank",
+        "accountName": "Customer Name"
+      },
+      {
+        "provider": "paymentpoint",
+        "accountNumber": "0987654321",
+        "bankName": "Another Bank",
+        "accountName": "Customer Name"
+      }
+    ],
     "pending": [
       {
         "reference": "funding-uuid",
@@ -343,8 +361,7 @@ Required scope: `balance`
         "status": "pending",
         "expiresAt": null
       }
-    ],
-    "minimumDepositKobo": 10000
+    ]
   }
 }
 ```
@@ -352,19 +369,23 @@ Required scope: `balance`
 `pending[].amountKobo` is an implementation detail from the funding helper; the mobile app should display `amountKobo / 100` in naira.
 `pending[].status` may be `creating`, `pending`, or `review`. Stop polling when a deposit is held for review; it is not credited automatically. `expiresAt` may be `null` for accounts without an expiry.
 
-If no permanent account exists, `permanent` is `null`.
+`permanent` and `paymentPoint` contain the provider-specific account details when active; their matching status is `creating`, `active`, or `null`. `availableProviders` lists providers currently configured to create accounts. `accounts` is the customer-facing list of active accounts, with duplicate bank names included only once.
 
-### Create permanent virtual account
+### Create a provider account
 
 ```http
 POST /api/v1/wallet/funding/permanent
 Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "provider": "flutterwave"
+}
 ```
 
 Required scope: `balance`
 
-No request body is required. Spur VTU uses the funding identity configured by the site
-administrator; the mobile app must not collect or submit the customer's BVN.
+`provider` can be `flutterwave` or `paymentpoint`. The request body is optional for older clients and defaults to `flutterwave`. Spur VTU uses the funding identity configured by the site administrator; the mobile app must not collect or submit the customer's BVN. Account creation is idempotent per customer and provider. A `409` response means the provider request is already in progress; contact support before retrying.
 
 Response:
 
@@ -379,39 +400,9 @@ Response:
 }
 ```
 
-The account details can be cached.
+The account details can be cached. After authentication, the mobile app requests accounts for every available provider. It shows each active account once per bank.
 
-### Create temporary virtual account
-
-```http
-POST /api/v1/wallet/funding/temporary
-Authorization: Bearer <access-token>
-Content-Type: application/json
-
-{
-  "amount": 500
-}
-```
-
-Required scope: `balance`
-
-Response:
-
-```json
-{
-  "ok": true,
-  "data": {
-    "accountNumber": "0987654321",
-    "bankName": "Example Bank",
-    "accountName": "Customer Name",
-    "amount": 500,
-    "reference": "funding-uuid",
-    "expiresAt": null
-  }
-}
-```
-
-Save `reference` for support and status tracking. A temporary account is tied to the requested amount. `expiresAt` can be `null`.
+The retired `POST /api/v1/wallet/funding/temporary` endpoint returns HTTP `410`; do not use it to create accounts.
 
 ### Confirming funding
 
@@ -419,11 +410,10 @@ Wallet funding is confirmed by payment-provider webhooks. The mobile app should 
 
 Recommended flow:
 
-1. Create the funding account.
-2. Show bank-transfer instructions.
-3. Poll `GET /api/v1/balance` while the user waits.
-4. Stop polling after the balance increases, the funding intent expires, or its status becomes `review`.
-5. Refresh `GET /api/v1/wallet/funding` to reconcile pending intents.
+1. Read `GET /api/v1/wallet/funding` after authentication and create an account for each available provider that does not already have one.
+2. Show the active account list and bank-transfer instructions.
+3. Refresh `GET /api/v1/balance` to reconcile wallet credits.
+4. Refresh `GET /api/v1/wallet/funding` to reconcile pending intents.
 
 ---
 
