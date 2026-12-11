@@ -13,7 +13,7 @@ import {
 } from 'react';
 
 import { configureApiClient } from '@/api/client';
-import { createPermanentAccount, getFunding } from '@/api/endpoints';
+import { setupFundingAccounts } from '@/api/endpoints';
 import { queryClient } from '@/api/query-client';
 import {
   clearNativeAppInstallationCache,
@@ -149,23 +149,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        const funding = await getFunding();
-        const providersToCreate = funding.availableProviders.filter((provider) => {
-          if (provider === 'flutterwave') {
-            return funding.permanentStatus !== 'active';
-          }
-          return funding.paymentPointStatus !== 'active';
-        });
-        const results = await Promise.allSettled(
-          providersToCreate.map((provider) => createPermanentAccount(provider)),
-        );
-        results.forEach((result, index) => {
-          if (result.status === 'rejected') {
-            reportError({
-              source: 'funding.auto_create_account',
-              tags: { provider: providersToCreate[index] },
-            });
-          }
+        const { failures } = await setupFundingAccounts();
+        failures.forEach(({ provider }) => {
+          reportError({
+            source: 'funding.auto_create_account',
+            tags: { provider },
+          });
         });
       } catch {
         reportError({ source: 'funding.auto_create_accounts' });

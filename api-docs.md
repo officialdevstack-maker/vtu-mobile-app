@@ -356,7 +356,7 @@ Required scope: `balance`
 }
 ```
 
-`permanent` and `paymentPoint` contain the provider-specific account details when active; their matching status is `creating`, `active`, or `null`. `availableProviders` lists providers currently configured to create accounts. `accounts` is the customer-facing list of active accounts, with duplicate bank names included only once.
+`permanent` and `paymentPoint` contain the provider-specific account details when active; their matching status is `creating`, `active`, or `null`. `availableProviders` lists providers currently configured to create accounts. It does not confirm that the customer's profile has all required details: both account types require a name and email, and PaymentPoint also requires a phone number. `accounts` is the customer-facing list of active accounts, with duplicate bank names included only once.
 
 ### Create a provider account
 
@@ -397,7 +397,7 @@ Wallet funding is confirmed by payment-provider webhooks. The mobile app should 
 
 Recommended flow:
 
-1. After authentication, read `GET /api/v1/wallet/funding` and ensure an active account for each available provider. The app attempts setup once per sign-in and may retry a provider marked `creating` once.
+1. After authentication, read `GET /api/v1/wallet/funding` and ensure an active account for each available provider. The app attempts setup once per sign-in and lets the customer retry incomplete setup from the funding screen. Surface account-creation errors so missing profile details or provider configuration can be addressed.
 2. Show the active account list and bank-transfer instructions.
 3. Refresh `GET /api/v1/balance` to reconcile wallet credits.
 

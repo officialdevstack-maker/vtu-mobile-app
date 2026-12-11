@@ -44,6 +44,40 @@ export const markNotificationsRead = () => api.post<{ read: boolean }>('/notific
 export const getFunding = () => api.get<FundingOptions>('/wallet/funding');
 export const createPermanentAccount = (provider: FundingProvider) =>
   api.post<FundingAccount>('/wallet/funding/permanent', { provider });
+
+export type FundingSetupFailure = { provider: FundingProvider; error: unknown };
+export type FundingSetupResult = { funding: FundingOptions; failures: FundingSetupFailure[] };
+
+let fundingSetupInFlight: Promise<FundingSetupResult> | null = null;
+
+export function setupFundingAccounts(): Promise<FundingSetupResult> {
+  if (fundingSetupInFlight) return fundingSetupInFlight;
+
+  fundingSetupInFlight = (async () => {
+    const funding = await getFunding();
+    const providersToCreate = funding.availableProviders.filter((provider) =>
+      provider === 'flutterwave'
+        ? funding.permanentStatus !== 'active'
+        : funding.paymentPointStatus !== 'active',
+    );
+    const results = await Promise.allSettled(
+      providersToCreate.map((provider) => createPermanentAccount(provider)),
+    );
+    const failures: FundingSetupFailure[] = [];
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        failures.push({ provider: providersToCreate[index], error: result.reason });
+      }
+    });
+
+    return { funding: await getFunding(), failures };
+  })().finally(() => {
+    fundingSetupInFlight = null;
+  });
+
+  return fundingSetupInFlight;
+}
+
 export const createSupportTicket = (body: SupportTicketInput) =>
   api.post<SupportTicketCreated>('/support', body);
 export const getAirtimeCatalog = () => api.get<AirtimeCatalog>('/catalog/airtime');

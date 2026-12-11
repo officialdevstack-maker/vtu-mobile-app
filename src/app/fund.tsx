@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getBalance, getFunding } from '@/api/endpoints';
+import { getBalance, getFunding, setupFundingAccounts } from '@/api/endpoints';
 import { errorMessage } from '@/api/errors';
+import { queryClient } from '@/api/query-client';
 import type { FundingProvider } from '@/api/types';
 import { AccountCard } from '@/components/account-card';
 import { Button } from '@/components/button';
@@ -13,10 +14,7 @@ import { formatNaira } from '@/lib/format';
 import { useSlowLoading } from '@/hooks/use-slow-loading';
 import { useColors } from '@/theme';
 
-const PROVIDERS: { id: FundingProvider; name: string }[] = [
-  { id: 'flutterwave', name: 'Flutterwave' },
-  { id: 'paymentpoint', name: 'PaymentPoint' },
-];
+const PROVIDERS: FundingProvider[] = ['flutterwave', 'paymentpoint'];
 
 export default function FundScreen() {
   const colors = useColors();
@@ -30,6 +28,12 @@ export default function FundScreen() {
     queryKey: ['balance'],
     queryFn: getBalance,
   });
+  const setup = useMutation({
+    mutationFn: setupFundingAccounts,
+    onSuccess: ({ funding: updatedFunding }) => {
+      queryClient.setQueryData(['funding'], updatedFunding);
+    },
+  });
 
   let fundingContent;
   if (funding.isLoading) {
@@ -40,47 +44,66 @@ export default function FundScreen() {
     const { data } = funding;
     const creatingProviders = PROVIDERS.filter((provider) => {
       const status =
-        provider.id === 'flutterwave' ? data.permanentStatus : data.paymentPointStatus;
+        provider === 'flutterwave' ? data.permanentStatus : data.paymentPointStatus;
       return status === 'creating';
     });
+    const providersNeedingSetup = data.availableProviders.filter((provider) => {
+      const status =
+        provider === 'flutterwave' ? data.permanentStatus : data.paymentPointStatus;
+      return status !== 'active';
+    });
+    const setupError = setup.isError ? setup.error : setup.data?.failures[0]?.error;
 
     fundingContent = (
       <>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>
-            Bank-transfer accounts
+            Virtual accounts
           </Text>
           <Text style={[styles.note, { color: colors.textSecondary }]}>
-            Transfer to any account below. Your wallet is credited after the payment provider confirms the deposit.
+            Transfer to any account below. Your wallet is credited once the deposit is confirmed.
           </Text>
-          {data.accounts.map((account) => {
-            const providerName = PROVIDERS.find((provider) => provider.id === account.provider)?.name;
-            return (
-              <AccountCard
-                key={`${account.bankName.toLowerCase()}-${account.accountNumber}`}
-                title={providerName ? `${providerName} account` : 'Bank-transfer account'}
-                account={account}>
-                <Text style={[styles.note, { color: colors.textSecondary }]}>
-                  Wallet credit is updated after the transfer is confirmed.
-                </Text>
-              </AccountCard>
-            );
-          })}
-          {creatingProviders.map((provider) => (
+          {data.accounts.map((account) => (
+            <AccountCard
+              key={`${account.bankName.toLowerCase()}-${account.accountNumber}`}
+              title="Virtual account"
+              account={account}>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>
+                Wallet credit is updated after the transfer is confirmed.
+              </Text>
+            </AccountCard>
+          ))}
+          {creatingProviders.length > 0 ? (
             <Text
-              key={provider.id}
               accessibilityLiveRegion="polite"
               style={[styles.note, { color: colors.textSecondary }]}>
-              {provider.name} account setup is incomplete. Sign in again for one safe retry; contact support if it remains unavailable.
+              Some virtual accounts are still being set up. Refresh shortly to check again.
             </Text>
-          ))}
-          {data.accounts.length === 0 &&
-          creatingProviders.length === 0 ? (
+          ) : null}
+          {data.accounts.length === 0 && creatingProviders.length === 0 ? (
             <Text style={[styles.note, { color: colors.textSecondary }]}>
               {data.availableProviders.length > 0
-                ? 'Account setup runs automatically after sign-in. If it does not appear, contact support.'
-                : 'Bank-transfer funding is not available right now. Please contact support.'}
+                ? 'Virtual accounts are generated automatically after sign-in.'
+                : 'Virtual account funding is not available right now. Please contact support.'}
             </Text>
+          ) : null}
+          {providersNeedingSetup.length > 0 ? (
+            <Button
+              label={data.accounts.length === 0 ? 'Generate virtual accounts' : 'Retry account setup'}
+              onPress={() => setup.mutate()}
+              disabled={setup.isPending}
+              loading={setup.isPending}
+              accessibilityLabel={
+                data.accounts.length === 0 ? 'Generate virtual accounts' : 'Retry virtual account setup'
+              }
+            />
+          ) : null}
+          {setupError ? (
+            <ErrorState
+              error={setupError}
+              onRetry={() => setup.mutate()}
+              compact
+            />
           ) : null}
         </View>
       </>
