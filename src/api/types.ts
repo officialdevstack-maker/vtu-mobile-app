@@ -64,14 +64,6 @@ export type FundingAccount = { accountNumber: string; bankName: string; accountN
 export type FundingProvider = 'flutterwave' | 'paymentpoint';
 export type FundingAccountStatus = 'creating' | 'active';
 export type FundingAccountSummary = FundingAccount & { provider: FundingProvider };
-export type PendingFunding = {
-  reference: string;
-  amountKobo: number;
-  accountNumber: string | null;
-  bankName: string | null;
-  status: string;
-  expiresAt: string | null;
-};
 export type FundingOptions = {
   permanent: FundingAccount | null;
   permanentStatus: FundingAccountStatus | null;
@@ -79,7 +71,6 @@ export type FundingOptions = {
   paymentPointStatus: FundingAccountStatus | null;
   availableProviders: FundingProvider[];
   accounts: FundingAccountSummary[];
-  pending: PendingFunding[];
 };
 
 export type SupportTicketInput = { subject: string; body: string; transactionId?: string };

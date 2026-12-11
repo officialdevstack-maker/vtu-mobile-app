@@ -152,9 +152,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const funding = await getFunding();
         const providersToCreate = funding.availableProviders.filter((provider) => {
           if (provider === 'flutterwave') {
-            return !funding.permanent && !funding.permanentStatus;
+            return funding.permanentStatus !== 'active';
           }
-          return !funding.paymentPoint && !funding.paymentPointStatus;
+          return funding.paymentPointStatus !== 'active';
         });
         const results = await Promise.allSettled(
           providersToCreate.map((provider) => createPermanentAccount(provider)),

@@ -312,7 +312,7 @@ Required scope: `balance`
 }
 ```
 
-### Get funding options and pending intents
+### Get funding accounts
 
 ```http
 GET /api/v1/wallet/funding
@@ -351,23 +351,10 @@ Required scope: `balance`
         "bankName": "Another Bank",
         "accountName": "Customer Name"
       }
-    ],
-    "pending": [
-      {
-        "reference": "funding-uuid",
-        "amountKobo": 50000,
-        "accountNumber": "0987654321",
-        "bankName": "Example Bank",
-        "status": "pending",
-        "expiresAt": null
-      }
     ]
   }
 }
 ```
-
-`pending[].amountKobo` is an implementation detail from the funding helper; the mobile app should display `amountKobo / 100` in naira.
-`pending[].status` may be `creating`, `pending`, or `review`. Stop polling when a deposit is held for review; it is not credited automatically. `expiresAt` may be `null` for accounts without an expiry.
 
 `permanent` and `paymentPoint` contain the provider-specific account details when active; their matching status is `creating`, `active`, or `null`. `availableProviders` lists providers currently configured to create accounts. `accounts` is the customer-facing list of active accounts, with duplicate bank names included only once.
 
@@ -385,7 +372,7 @@ Content-Type: application/json
 
 Required scope: `balance`
 
-`provider` can be `flutterwave` or `paymentpoint`. The request body is optional for older clients and defaults to `flutterwave`. Spur VTU uses the funding identity configured by the site administrator; the mobile app must not collect or submit the customer's BVN. Account creation is idempotent per customer and provider. A `409` response means the provider request is already in progress; contact support before retrying.
+`provider` can be `flutterwave` or `paymentpoint`. The request body is optional for older clients and defaults to `flutterwave`. Spur VTU uses the funding identity configured by the site administrator; the mobile app must not collect or submit the customer's BVN. Each provider account is keyed to the customer, and retrying an incomplete setup returns the existing provider account when available.
 
 Response:
 
@@ -410,10 +397,9 @@ Wallet funding is confirmed by payment-provider webhooks. The mobile app should 
 
 Recommended flow:
 
-1. Read `GET /api/v1/wallet/funding` after authentication and create an account for each available provider that does not already have one.
+1. After authentication, read `GET /api/v1/wallet/funding` and ensure an active account for each available provider. The app attempts setup once per sign-in and may retry a provider marked `creating` once.
 2. Show the active account list and bank-transfer instructions.
 3. Refresh `GET /api/v1/balance` to reconcile wallet credits.
-4. Refresh `GET /api/v1/wallet/funding` to reconcile pending intents.
 
 ---
 
